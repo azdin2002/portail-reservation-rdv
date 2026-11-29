@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ma.fpl.rdv.dto.request.CreateBookingRequest;
 import ma.fpl.rdv.dto.response.BookingCreatedResponse;
+import ma.fpl.rdv.dto.response.BookingDetailsResponse;
 import ma.fpl.rdv.entity.Booking;
 import ma.fpl.rdv.entity.BookingStatus;
 import ma.fpl.rdv.entity.ServiceType;
@@ -76,6 +77,44 @@ public class BookingService {
 
 		return new BookingCreatedResponse(booking.getId(), service.getName(), slot.getDate(),
 				slot.getStartTime(), slot.getEndTime(), BookingStatus.CONFIRMED.name(), code);
+	}
+
+	@Transactional(readOnly = true)
+	public BookingDetailsResponse lookup(String confirmationCode) {
+		Booking booking = bookingRepository.findByConfirmationCodeHash(hasher.hash(confirmationCode))
+				.orElseThrow(this::bookingNotFound);
+		return details(booking);
+	}
+
+	@Transactional
+	public void cancel(String confirmationCode) {
+		Booking booking = bookingRepository.findByConfirmationCodeHashForUpdate(hasher.hash(confirmationCode))
+				.orElseThrow(this::bookingNotFound);
+		if (booking.getStatus() != BookingStatus.CONFIRMED) {
+			throw new ApiException(HttpStatus.CONFLICT, ErrorCode.BOOKING_ALREADY_CANCELLED,
+					"Cette réservation est déjà annulée.");
+		}
+		Slot slot = booking.getSlot();
+		Instant now = clock.instant();
+		LocalDateTime start = LocalDateTime.of(slot.getDate(), slot.getStartTime());
+		LocalDateTime nowInServiceZone = LocalDateTime.ofInstant(now,
+				ZoneId.of(slot.getService().getTimezone()));
+		if (!start.isAfter(nowInServiceZone)) {
+			throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CANCELLATION_DEADLINE_PASSED,
+					"Le délai d'annulation est dépassé.");
+		}
+		booking.cancel(now);
+	}
+
+	private BookingDetailsResponse details(Booking booking) {
+		Slot slot = booking.getSlot();
+		return new BookingDetailsResponse(slot.getService().getName(), slot.getDate(),
+				slot.getStartTime(), slot.getEndTime(), booking.getStatus().name());
+	}
+
+	private ApiException bookingNotFound() {
+		return new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BOOKING_NOT_FOUND,
+				"Réservation introuvable.");
 	}
 
 	private ApiException slotNotFound() {
