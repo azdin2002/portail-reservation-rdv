@@ -268,16 +268,16 @@ components:
       type: object
       required:
         - slotId
-        - fullName
+        - name
         - email
       properties:
         slotId:
           type: integer
           format: int64
-        fullName:
+        name:
           type: string
-          minLength: 2
-          maxLength: 150
+          minLength: 1
+          maxLength: 100
         email:
           type: string
           format: email
