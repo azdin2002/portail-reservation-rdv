@@ -79,6 +79,12 @@ public class Slot {
 		return active;
 	}
 
+	public void reschedule(LocalDate newDate, LocalTime newStart, LocalTime newEnd) {
+		this.date = Objects.requireNonNull(newDate, "date");
+		this.startTime = Objects.requireNonNull(newStart, "startTime");
+		this.endTime = Objects.requireNonNull(newEnd, "endTime");
+	}
+
 	public void activate() {
 		this.active = true;
 	}

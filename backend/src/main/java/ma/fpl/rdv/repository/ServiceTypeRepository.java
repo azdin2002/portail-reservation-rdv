@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface ServiceTypeRepository extends JpaRepository<ServiceType, Long> {
 
+	List<ServiceType> findAllByOrderByNameAsc();
+
 	List<ServiceType> findAllByActiveTrueOrderByNameAsc();
 
 	Optional<ServiceType> findByName(String name);

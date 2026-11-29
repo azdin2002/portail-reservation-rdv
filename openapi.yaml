@@ -110,7 +110,7 @@ components:
       required:
         - id
         - name
-        - active
+        - timezone
       properties:
         id:
           type: integer
@@ -121,25 +121,52 @@ components:
           example: Consultation générale
         description:
           type:
-            - string 
+            - string
             - "null"
           example: Consultation médicale
+        timezone:
+          type: string
+          example: Africa/Casablanca
+
+    AdminServiceResponse:
+      type: object
+      required:
+        - id
+        - name
+        - timezone
+        - active
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        timezone:
+          type: string
         active:
           type: boolean
-          example: true
 
     ServiceCreateRequest:
       type: object
       required:
         - name
+        - timezone
       properties:
         name:
           type: string
-          minLength: 2
-          maxLength: 120
+          minLength: 1
+          maxLength: 100
         description:
           type: string
-          maxLength: 500
+          maxLength: 255
+        timezone:
+          type: string
+          maxLength: 64
+          example: Africa/Casablanca
 
     ServicePatchRequest:
       type: object
@@ -147,13 +174,16 @@ components:
       properties:
         name:
           type: string
-          minLength: 2
-          maxLength: 120
+          minLength: 1
+          maxLength: 100
         description:
-          type: 
+          type:
             - string
             - "null"
-          maxLength: 500
+          maxLength: 255
+        timezone:
+          type: string
+          maxLength: 64
         active:
           type: boolean
 
@@ -161,16 +191,37 @@ components:
     # SLOT DTOs
     # ==========================================
 
-    PublicSlotResponse:
+    SlotResponse:
+      type: object
+      required:
+        - id
+        - date
+        - startTime
+        - endTime
+      properties:
+        id:
+          type: integer
+          format: int64
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+
+    SlotDetailResponse:
       type: object
       required:
         - id
         - serviceId
         - serviceName
+        - timezone
         - date
         - startTime
         - endTime
-        - available
       properties:
         id:
           type: integer
@@ -179,6 +230,8 @@ components:
           type: integer
           format: int64
         serviceName:
+          type: string
+        timezone:
           type: string
         date:
           type: string
@@ -189,20 +242,17 @@ components:
         endTime:
           type: string
           format: time
-        available:
-          type: boolean
 
     AdminSlotResponse:
       type: object
       required:
         - id
         - serviceId
-        - serviceName
         - date
         - startTime
         - endTime
         - active
-        - booked
+        - bookingStatus
       properties:
         id:
           type: integer
@@ -210,8 +260,6 @@ components:
         serviceId:
           type: integer
           format: int64
-        serviceName:
-          type: string
         date:
           type: string
           format: date
@@ -223,8 +271,12 @@ components:
           format: time
         active:
           type: boolean
-        booked:
-          type: boolean
+        bookingStatus:
+          type: string
+          enum:
+            - FREE
+            - CONFIRMED
+            - CANCELLED_HISTORY
 
     SlotCreateRequest:
       type: object
@@ -251,6 +303,9 @@ components:
       type: object
       minProperties: 1
       properties:
+        date:
+          type: string
+          format: date
         startTime:
           type: string
           format: time
@@ -401,12 +456,8 @@ components:
     LoginResponse:
       type: object
       required:
-        - authenticated
         - username
       properties:
-        authenticated:
-          type: boolean
-          example: true
         username:
           type: string
 
@@ -414,13 +465,9 @@ components:
       type: object
       required:
         - username
-        - role
       properties:
         username:
           type: string
-        role:
-          type: string
-          example: ROLE_ADMIN
 paths:
 
   
@@ -473,7 +520,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/PublicSlotResponse"
+                  $ref: "#/components/schemas/SlotResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -491,7 +538,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PublicSlotResponse"
+                $ref: "#/components/schemas/SlotDetailResponse"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -676,7 +723,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/ServiceResponse"
+                  $ref: "#/components/schemas/AdminServiceResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -701,7 +748,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ServiceResponse"
+                $ref: "#/components/schemas/AdminServiceResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -727,7 +774,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ServiceResponse"
+                $ref: "#/components/schemas/AdminServiceResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -755,7 +802,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ServiceResponse"
+                $ref: "#/components/schemas/AdminServiceResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":

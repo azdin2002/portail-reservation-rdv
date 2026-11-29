@@ -65,6 +65,12 @@ public class ServiceType {
 		return active;
 	}
 
+	public void update(String newName, String newDescription, String newTimezone) {
+		this.name = Objects.requireNonNull(newName, "name");
+		this.description = newDescription;
+		this.timezone = Objects.requireNonNull(newTimezone, "timezone");
+	}
+
 	public void activate() {
 		this.active = true;
 	}
