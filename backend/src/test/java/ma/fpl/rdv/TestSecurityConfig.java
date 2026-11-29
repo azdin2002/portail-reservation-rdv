@@ -15,10 +15,10 @@ import org.springframework.security.web.SecurityFilterChain;
  * and its order keeps it selected once step 7 adds the production chain.
  */
 @TestConfiguration
-@Order(Ordered.HIGHEST_PRECEDENCE)
 public class TestSecurityConfig {
 
 	@Bean
+	@Order(Ordered.HIGHEST_PRECEDENCE)
 	SecurityFilterChain permitAllForTest(HttpSecurity http) throws Exception {
 		return http
 				.csrf(csrf -> csrf.disable())

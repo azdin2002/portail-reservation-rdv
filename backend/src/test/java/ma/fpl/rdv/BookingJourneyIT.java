@@ -114,12 +114,11 @@ final class BookingJourneyIT extends AbstractIntegrationTest {
 
 	@Test
 	void shouldRejectCancellingAfterTheStartTime() throws Exception {
-		Slot past = slotRepository.save(new Slot(
-				serviceRepository.findById(serviceId).orElseThrow(),
-				LocalDate.now(clock).minusDays(1), LocalTime.of(15, 0), LocalTime.of(15, 30)));
 		ResponseEntity<String> created = restTemplate.postForEntity("/api/bookings",
 				new CreateBookingRequest(slotId, "Alice", "alice@example.com"), String.class);
+		assertThat(created.getStatusCode().value()).isEqualTo(201);
 		String code = objectMapper.readTree(created.getBody()).path("confirmationCode").asText();
+		assertThat(code).isNotBlank();
 
 		// Move the booked slot into the past through the DB (the public API never creates past slots).
 		jdbcTemplate.update("UPDATE slot SET slot_date = ? WHERE id = ?",
@@ -134,8 +133,6 @@ final class BookingJourneyIT extends AbstractIntegrationTest {
 		finally {
 			jdbcTemplate.update("UPDATE slot SET slot_date = ? WHERE id = ?",
 					java.sql.Date.valueOf(LocalDate.now(clock).plusDays(30)), slotId);
-			jdbcTemplate.update("DELETE FROM booking WHERE slot_id = ?", past.getId());
-			jdbcTemplate.update("DELETE FROM slot WHERE id = ?", past.getId());
 		}
 	}
 
