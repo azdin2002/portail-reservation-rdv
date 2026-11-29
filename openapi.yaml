@@ -319,8 +319,8 @@ components:
       properties:
         confirmationCode:
           type: string
-          minLength: 20
-          maxLength: 256
+          minLength: 1
+          maxLength: 64
           writeOnly: true
 
     BookingResponse:
@@ -336,6 +336,33 @@ components:
         bookingId:
           type: integer
           format: int64
+        status:
+          type: string
+          enum:
+            - CONFIRMED
+            - CANCELLED
+        serviceName:
+          type: string
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+
+    BookingDetailsResponse:
+      type: object
+      description: Public booking details; never contains a code, its hash or personal data.
+      required:
+        - status
+        - serviceName
+        - date
+        - startTime
+        - endTime
+      properties:
         status:
           type: string
           enum:
@@ -518,7 +545,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BookingResponse"
+                $ref: "#/components/schemas/BookingDetailsResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -539,12 +566,8 @@ paths:
             schema:
               $ref: "#/components/schemas/BookingCodeRequest"
       responses:
-        "200":
-          description: Booking successfully cancelled
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BookingResponse"
+        "204":
+          description: Booking successfully cancelled (no content)
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
