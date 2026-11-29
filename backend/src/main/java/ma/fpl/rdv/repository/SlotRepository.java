@@ -29,6 +29,12 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
 	@Query("select s from Slot s where s.id = :id")
 	Optional<Slot> findByIdForUpdate(@Param("id") Long id);
 
+	List<Slot> findByServiceIdAndDate(Long serviceId, LocalDate date);
+
+	boolean existsByServiceIdAndDateAndStartTimeAndActiveTrue(Long serviceId, LocalDate date, LocalTime startTime);
+
+	Optional<Slot> findByServiceIdAndDateAndStartTimeAndActiveTrue(Long serviceId, LocalDate date, LocalTime startTime);
+
 	/**
 	 * Free, active, future slots of an active service on {@code date}.
 	 * {@code nowDate}/{@code nowTime} are the current date/time in the service's

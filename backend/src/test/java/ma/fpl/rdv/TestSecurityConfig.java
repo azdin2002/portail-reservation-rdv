@@ -21,6 +21,9 @@ public class TestSecurityConfig {
 	@Order(Ordered.HIGHEST_PRECEDENCE)
 	SecurityFilterChain permitAllForTest(HttpSecurity http) throws Exception {
 		return http
+				// Restrict the test-only chain so Spring Security's validator does not
+				// see two "any request" chains once the production chain exists.
+				.securityMatcher("/api/**")
 				.csrf(csrf -> csrf.disable())
 				.authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
 				.build();
