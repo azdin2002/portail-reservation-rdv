@@ -479,6 +479,14 @@ components:
       properties:
         username:
           type: string
+    DemoResponse:
+      type: object
+      required:
+        - burnedMs
+      properties:
+        burnedMs:
+          type: integer
+          format: int64
 paths:
 
   
@@ -951,3 +959,33 @@ paths:
         # SLOT_OVERLAP when intervals intersect; RESOURCE_CONFLICT otherwise.
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /demo/cpu:
+    get:
+      tags:
+        - Demo
+      summary: Bounded CPU load for the HPA demo
+      operationId: demoCpu
+      parameters:
+        - name: ms
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 500
+        - name: X-Demo-Token
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Burned milliseconds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"

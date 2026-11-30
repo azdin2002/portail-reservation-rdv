@@ -72,7 +72,7 @@ final class OpenApiSnapshotTest extends AbstractIntegrationTest {
 					.isEqualTo(rootSchemas.get(alias.getKey()));
 		}
 		for (String name : Set.of("AdminServiceResponse", "AdminSlotResponse", "BookingCreatedResponse",
-				"BookingDetailsResponse", "LoginRequest", "LoginResponse", "ServiceResponse",
+				"BookingDetailsResponse", "DemoResponse", "LoginRequest", "LoginResponse", "ServiceResponse",
 				"SlotDetailResponse", "SlotResponse")) {
 			assertThat(generatedSchemas.get(name))
 					.as("Properties of %s", name)

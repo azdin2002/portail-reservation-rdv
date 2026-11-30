@@ -73,7 +73,9 @@ public class SecurityConfig {
 						requests.requestMatchers("/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**",
 								"/swagger-ui/**", "/swagger-ui.html").permitAll();
 					}
-					requests.requestMatchers("/actuator/health", "/actuator/health/**", "/api/**").permitAll();
+					// Actuator is internal-only (not exposed by Nginx); disabled endpoints
+					// return 404 from the management layer rather than a security 401.
+					requests.requestMatchers("/actuator/**", "/api/**").permitAll();
 					requests.anyRequest().denyAll();
 				})
 				.sessionManagement(session -> session

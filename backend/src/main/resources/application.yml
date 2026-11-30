@@ -3,7 +3,12 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 20000
   jpa:
+    show-sql: false
     hibernate:
       ddl-auto: validate
     open-in-view: false
@@ -18,6 +23,11 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: framework
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
   servlet:
     session:
       cookie:
@@ -34,6 +44,21 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+    info:
+      env:
+        enabled: false
+
+logging:
+  level:
+    org.hibernate.SQL: OFF
+    org.hibernate.orm.jdbc.bind: OFF
+
+demo:
+  enabled: ${DEMO_ENABLED:false}
+  token: ${DEMO_TOKEN:}
 
 springdoc:
   swagger-ui:
