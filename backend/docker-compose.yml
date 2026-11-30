@@ -1,0 +1,37 @@
+name: rdv-docker
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in backend/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}
+      POSTGRES_DB: rdv
+    volumes:
+      - rdv-docker-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    build: .
+    ports:
+      - "${API_HOST_PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/rdv
+      DB_USERNAME: ${DB_USERNAME:?set DB_USERNAME in backend/.env}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:?set SESSION_COOKIE_SECURE=false in backend/.env for plain HTTP}
+      DEMO_ENABLED: ${DEMO_ENABLED:?set DEMO_ENABLED in backend/.env}
+      DEMO_TOKEN: ${DEMO_TOKEN:?set DEMO_TOKEN in backend/.env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rdv-docker-pgdata:
