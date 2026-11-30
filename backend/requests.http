@@ -1,0 +1,122 @@
+### Backend contract — run with the VS Code REST Client or IntelliJ HTTP client.
+@base = http://localhost:8080/api
+@adminUser = admin
+@adminPassword = <admin-password>
+@serviceId = 1
+@slotId = 42
+@code = <confirmation-code-from-creation-response>
+
+### Public: active services
+GET {{base}}/services
+Accept: application/json
+
+### Public: free, active, future slots
+GET {{base}}/slots?serviceId={{serviceId}}&date=2026-12-20
+Accept: application/json
+
+### Public: slot detail (404 when missing/inactive/past/booked)
+GET {{base}}/slots/{{slotId}}
+Accept: application/json
+
+### Public: create booking (plain confirmation code only here)
+POST {{base}}/bookings
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slotId": {{slotId}},
+  "name": "Alice Martin",
+  "email": "alice@example.com"
+}
+
+### Public: lookup by code in the POST body
+POST {{base}}/bookings/lookup
+Content-Type: application/json
+Accept: application/json
+
+{ "confirmationCode": "{{code}}" }
+
+### Public: cancel by code in the POST body
+POST {{base}}/bookings/cancel
+Content-Type: application/json
+Accept: application/json
+
+{ "confirmationCode": "{{code}}" }
+
+### Admin: bootstrap CSRF cookie (401 is expected, the XSRF-TOKEN cookie is set)
+GET {{base}}/admin/me
+Accept: application/json
+
+### Admin: login (send the cookie value from the previous response as X-XSRF-TOKEN)
+POST {{base}}/admin/login
+Content-Type: application/json
+Accept: application/json
+X-XSRF-TOKEN: <XSRF-TOKEN cookie>
+
+{ "username": "{{adminUser}}", "password": "{{adminPassword}}" }
+
+### Admin: current session (keep the SESSION cookie from login)
+GET {{base}}/admin/me
+Accept: application/json
+
+### Admin: logout
+POST {{base}}/admin/logout
+Accept: application/json
+X-XSRF-TOKEN: <XSRF-TOKEN cookie>
+
+### Admin: list services (active + inactive)
+GET {{base}}/admin/services
+Accept: application/json
+
+### Admin: service detail
+GET {{base}}/admin/services/{{serviceId}}
+Accept: application/json
+
+### Admin: create service
+POST {{base}}/admin/services
+Content-Type: application/json
+Accept: application/json
+X-XSRF-TOKEN: <XSRF-TOKEN cookie>
+
+{ "name": "Service de scolarité", "description": "Accueil", "timezone": "Africa/Casablanca" }
+
+### Admin: PATCH service (only present fields are applied)
+PATCH {{base}}/admin/services/{{serviceId}}
+Content-Type: application/json
+Accept: application/json
+X-XSRF-TOKEN: <XSRF-TOKEN cookie>
+
+{ "description": "Nouveau libellé", "active": true }
+
+### Admin: list slots incl. booked/inactive for a date
+GET {{base}}/admin/services/{{serviceId}}/slots?date=2026-12-20
+Accept: application/json
+
+### Admin: slot detail
+GET {{base}}/admin/slots/{{slotId}}
+Accept: application/json
+
+### Admin: create slot (overlap → 409 SLOT_OVERLAP)
+POST {{base}}/admin/slots
+Content-Type: application/json
+Accept: application/json
+X-XSRF-TOKEN: <XSRF-TOKEN cookie>
+
+{ "serviceId": {{serviceId}}, "date": "2026-12-20", "startTime": "09:00", "endTime": "09:30" }
+
+### Admin: PATCH slot (deactivating/rescheduling a confirmed booking → 409)
+PATCH {{base}}/admin/slots/{{slotId}}
+Content-Type: application/json
+Accept: application/json
+X-XSRF-TOKEN: <XSRF-TOKEN cookie>
+
+{ "active": false }
+
+### Technical: demo CPU endpoint (disabled → 404)
+GET {{base}}/demo/cpu?ms=500
+X-Demo-Token: <DEMO_TOKEN>
+
+### Technical: health and probes (internal only, not exposed by Nginx)
+GET http://localhost:8080/actuator/health
+GET http://localhost:8080/actuator/health/liveness
+GET http://localhost:8080/actuator/health/readiness
