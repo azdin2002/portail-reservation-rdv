@@ -98,6 +98,17 @@ components:
 
     InternalServerError:
       description: Erreur interne du serveur.
+    ResourceNotFound:
+      description: Route inconnue (code RESOURCE_NOT_FOUND).
+
+    MethodNotAllowed:
+      description: Méthode HTTP non supportée (code METHOD_NOT_ALLOWED).
+
+    PayloadTooLarge:
+      description: Corps de requête supérieur à 64 Ko (code PAYLOAD_TOO_LARGE).
+
+    ServiceUnavailable:
+      description: Dépendance critique indisponible (code SERVICE_UNAVAILABLE).
   
   schemas:
 
@@ -904,6 +915,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        # SLOT_OVERLAP when intervals intersect; RESOURCE_CONFLICT otherwise.
         "409":
           $ref: "#/components/responses/Conflict"
 
@@ -936,5 +948,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        # SLOT_OVERLAP when intervals intersect; RESOURCE_CONFLICT otherwise.
         "409":
           $ref: "#/components/responses/Conflict"

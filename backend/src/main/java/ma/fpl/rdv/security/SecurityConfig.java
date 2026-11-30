@@ -70,7 +70,8 @@ public class SecurityConfig {
 					requests.requestMatchers("/api/admin/login").permitAll();
 					requests.requestMatchers("/api/admin/**").hasRole("ADMIN");
 					if (swaggerEnabled) {
-						requests.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+						requests.requestMatchers("/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**",
+								"/swagger-ui/**", "/swagger-ui.html").permitAll();
 					}
 					requests.requestMatchers("/actuator/health", "/actuator/health/**", "/api/**").permitAll();
 					requests.anyRequest().denyAll();

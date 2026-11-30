@@ -4,18 +4,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import ma.fpl.rdv.dto.request.LoginRequest;
 
 final class GlobalExceptionHandlerTest {
 
@@ -69,6 +80,42 @@ final class GlobalExceptionHandlerTest {
 		assertValidationError(unreadable.getBody(), "body", "invalide");
 		assertThat(invalid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 		assertValidationError(invalid.getBody(), "email", "doit être valide");
+	}
+
+	@Test
+	void shouldMapConstraintViolationsToValidationErrors() {
+		Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+		Set<ConstraintViolation<LoginRequest>> violations = validator.validate(new LoginRequest("", "secret"));
+		ResponseEntity<ProblemDetail> response = handler.handleConstraintViolation(
+				new ConstraintViolationException(violations));
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(response.getBody().getProperties().get("code")).isEqualTo("VALIDATION_ERROR");
+		List<?> errors = (List<?>) response.getBody().getProperties().get("errors");
+		assertThat(errors).isNotEmpty();
+	}
+
+	@Test
+	void shouldMapUnknownRouteTo404AndUnsupportedMethodTo405() {
+		ResponseEntity<ProblemDetail> notFound = handler.handleUnknownRoute(
+				new NoResourceFoundException(HttpMethod.GET, "/api/inconnu"));
+		ResponseEntity<ProblemDetail> method = handler.handleUnsupportedMethod(
+				new HttpRequestMethodNotSupportedException("DELETE"));
+
+		assertThat(notFound.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+		assertThat(notFound.getBody().getProperties().get("code")).isEqualTo("RESOURCE_NOT_FOUND");
+		assertThat(method.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+		assertThat(method.getBody().getProperties().get("code")).isEqualTo("METHOD_NOT_ALLOWED");
+	}
+
+	@Test
+	void shouldMapDatabaseFailureTo503WithoutLeakingItsMessage() {
+		ResponseEntity<ProblemDetail> response = handler.handleDataAccessFailure(
+				new DataAccessResourceFailureException("secret connection detail"));
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+		assertThat(response.getBody().getDetail()).doesNotContain("secret");
+		assertThat(response.getBody().getProperties().get("code")).isEqualTo("SERVICE_UNAVAILABLE");
 	}
 
 	private void sample(String value) {

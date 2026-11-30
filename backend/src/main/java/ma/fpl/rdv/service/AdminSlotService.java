@@ -67,11 +67,7 @@ public class AdminSlotService {
 			throw new ApiException(HttpStatus.CONFLICT, ErrorCode.RESOURCE_CONFLICT, "Service désactivé.");
 		}
 		checkTimes(request.date(), request.startTime(), request.endTime(), service);
-		if (slotRepository.existsByServiceIdAndDateAndStartTimeAndActiveTrue(
-				request.serviceId(), request.date(), request.startTime())) {
-			throw new ApiException(HttpStatus.CONFLICT, ErrorCode.RESOURCE_CONFLICT,
-					"Un créneau actif commence déjà à cette heure.");
-		}
+		checkOverlap(request.serviceId(), request.date(), request.startTime(), request.endTime(), null);
 		try {
 			return toResponse(slotRepository.saveAndFlush(
 					new Slot(service, request.date(), request.startTime(), request.endTime())));
@@ -100,23 +96,12 @@ public class AdminSlotService {
 		LocalTime end = request.endTime() == null ? slot.getEndTime() : request.endTime();
 		if (changingSchedule) {
 			checkTimes(date, start, end, slot.getService());
-			slotRepository.findByServiceIdAndDateAndStartTimeAndActiveTrue(slot.getService().getId(), date, start)
-					.filter(other -> !Objects.equals(other.getId(), id))
-					.ifPresent(other -> {
-						throw new ApiException(HttpStatus.CONFLICT, ErrorCode.RESOURCE_CONFLICT,
-								"Un créneau actif commence déjà à cette heure.");
-					});
+			checkOverlap(slot.getService().getId(), date, start, end, id);
 			slot.reschedule(date, start, end);
 		}
 		if (Boolean.TRUE.equals(request.active()) && !slot.isActive() && !changingSchedule) {
 			checkTimes(slot.getDate(), slot.getStartTime(), slot.getEndTime(), slot.getService());
-			slotRepository.findByServiceIdAndDateAndStartTimeAndActiveTrue(
-					slot.getService().getId(), slot.getDate(), slot.getStartTime())
-					.filter(other -> !Objects.equals(other.getId(), id))
-					.ifPresent(other -> {
-						throw new ApiException(HttpStatus.CONFLICT, ErrorCode.RESOURCE_CONFLICT,
-								"Un créneau actif commence déjà à cette heure.");
-					});
+			checkOverlap(slot.getService().getId(), slot.getDate(), slot.getStartTime(), slot.getEndTime(), id);
 		}
 		if (request.active() != null) {
 			if (request.active()) {
@@ -132,6 +117,22 @@ public class AdminSlotService {
 		catch (DataIntegrityViolationException exception) {
 			throw new ApiException(HttpStatus.CONFLICT, ErrorCode.RESOURCE_CONFLICT,
 					"Un créneau actif commence déjà à cette heure.");
+		}
+	}
+
+	/**
+	 * Locks the service row so concurrent slot creations serialise, then rejects
+	 * any active slot whose half-open interval intersects the requested one.
+	 * Back-to-back slots are allowed; the same start time is an overlap.
+	 */
+	private void checkOverlap(Long serviceId, LocalDate date, LocalTime start, LocalTime end, Long excludedId) {
+		serviceRepository.findByIdForUpdate(serviceId).orElseThrow(this::serviceNotFound);
+		boolean overlap = slotRepository.findByServiceIdAndDateAndActiveTrue(serviceId, date).stream()
+				.filter(slot -> !Objects.equals(slot.getId(), excludedId))
+				.anyMatch(slot -> start.isBefore(slot.getEndTime()) && end.isAfter(slot.getStartTime()));
+		if (overlap) {
+			throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SLOT_OVERLAP,
+					"Ce créneau chevauche un créneau actif.");
 		}
 	}
 
