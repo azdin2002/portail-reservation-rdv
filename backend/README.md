@@ -22,11 +22,30 @@ Le profil `local` fournit des valeurs PostgreSQL par défaut, désactive le cook
 active Swagger UI et insère deux services avec des créneaux futurs (`LocalDataSeeder`).
 Le profil par défaut garde Swagger UI désactivé et n'insère aucune donnée.
 
+## Run with Docker only
+
+No JDK or Maven needed on the host — everything runs in containers (`rdv-docker` project,
+its own volume `rdv-docker-pgdata`). In `backend/.env`, set `DB_USERNAME`, `DB_PASSWORD`,
+`SESSION_COOKIE_SECURE=false` (plain HTTP), `DEMO_ENABLED` and `DEMO_TOKEN`. Missing
+variables make Compose fail with an explicit message. The API is published on
+`API_HOST_PORT` (default `8080`): if another project already uses 8080, set
+`API_HOST_PORT=18080` in `.env` (or export it for one command) and use that port below.
+
+```bash
+cd backend
+./run.sh docker                                              # shortcut for the up command below
+docker compose -f docker-compose.yml --env-file .env up -d --build
+docker compose -f docker-compose.yml logs -f                 # follow db + api logs
+curl http://localhost:8080/actuator/health                   # expect {"status":"UP",...}; use API_HOST_PORT if changed
+docker compose -f docker-compose.yml down                    # stop, keep the database volume
+```
+
 ## Configuration
 
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `DB_HOST_PORT` | Port hôte publié par `docker-compose.dev.yml` | `5432` |
+| `API_HOST_PORT` | Port hôte publié par `docker-compose.yml` (API) | `8080` |
 | `DB_URL` | JDBC PostgreSQL (doit utiliser le même port hôte) | — (obligatoire) |
 | `DB_USERNAME` / `DB_PASSWORD` | Identifiants PostgreSQL | — (obligatoires) |
 | `SESSION_COOKIE_SECURE` | Cookie de session sécurisé (HTTPS) | `true` |
