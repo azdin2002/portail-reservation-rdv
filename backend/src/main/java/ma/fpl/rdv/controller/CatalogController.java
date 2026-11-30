@@ -1,5 +1,8 @@
 package ma.fpl.rdv.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -26,11 +29,17 @@ public class CatalogController {
 	}
 
 	@GetMapping("/services")
+	@Operation(summary = "Lister les services publics actifs")
 	public List<ServiceResponse> services() {
 		return catalogService.listActiveServices();
 	}
 
 	@GetMapping("/slots")
+	@ApiResponses({
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
+	})
+	@Operation(summary = "Lister les créneaux disponibles")
 	public List<SlotResponse> slots(
 			@RequestParam Long serviceId,
 			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
@@ -38,6 +47,10 @@ public class CatalogController {
 	}
 
 	@GetMapping("/slots/{id}")
+	@ApiResponses({
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
+	})
+	@Operation(summary = "Détail d'un créneau réservable")
 	public SlotDetailResponse slot(@PathVariable Long id) {
 		return catalogService.findSlotDetail(id);
 	}

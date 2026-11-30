@@ -40,7 +40,9 @@ final class BookingControllerIT extends AbstractIntegrationTest {
 					.content("{\"slotId\":1,\"name\":\"Alice\",\"email\":\"not-an-email\"}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-				.andExpect(jsonPath("$.errors[0].field").value("email"));
+				.andExpect(jsonPath("$.errors[0].field").value("email"))
+				.andExpect(jsonPath("$.errors[0].message").value(
+						org.hamcrest.Matchers.containsString("adresse email")));
 	}
 
 }

@@ -7,12 +7,20 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -62,6 +70,9 @@ final class AdminSlotApiIT extends AdminApiIT {
 		createdSlotIds.forEach(id -> jdbcTemplate.update("DELETE FROM booking WHERE slot_id = ?", id));
 		createdSlotIds.forEach(id -> jdbcTemplate.update("DELETE FROM slot WHERE id = ?", id));
 		if (serviceId != null) {
+			jdbcTemplate.update("DELETE FROM booking WHERE slot_id IN (SELECT id FROM slot WHERE service_id = ?)",
+					serviceId);
+			jdbcTemplate.update("DELETE FROM slot WHERE service_id = ?", serviceId);
 			jdbcTemplate.update("DELETE FROM service WHERE id = ?", serviceId);
 		}
 	}
@@ -200,23 +211,60 @@ final class AdminSlotApiIT extends AdminApiIT {
 	}
 
 	@Test
-	void shouldRejectDuplicateActiveSlotStartWith409ResourceConflict() throws Exception {
+	void shouldRejectDuplicateActiveSlotStartWith409SlotOverlap() throws Exception {
 		persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), true);
 
 		ResponseEntity<String> response = createSlotViaApi(LocalTime.of(9, 0), LocalTime.of(10, 0));
 
-		assertProblem(response, 409, "RESOURCE_CONFLICT");
+		assertProblem(response, 409, "SLOT_OVERLAP");
 	}
 
 	@Test
-	void shouldRejectReactivatingASlotThatWouldDuplicateAnActiveStart() throws Exception {
-		Long inactiveId = persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), false);
+	void shouldAllowBackToBackSlots() throws Exception {
 		persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), true);
+
+		ResponseEntity<String> response = createSlotViaApi(LocalTime.of(9, 30), LocalTime.of(10, 0));
+
+		assertThat(response.getStatusCode().value()).isEqualTo(201);
+	}
+
+	@Test
+	void shouldRejectPartialOverlapWith409SlotOverlap() throws Exception {
+		persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), true);
+
+		ResponseEntity<String> response = createSlotViaApi(LocalTime.of(9, 15), LocalTime.of(10, 0));
+
+		assertProblem(response, 409, "SLOT_OVERLAP");
+	}
+
+	@Test
+	void shouldRejectAContainedSlotWith409SlotOverlap() throws Exception {
+		persistSlot(LocalTime.of(9, 0), LocalTime.of(10, 0), true);
+
+		ResponseEntity<String> response = createSlotViaApi(LocalTime.of(9, 15), LocalTime.of(9, 30));
+
+		assertProblem(response, 409, "SLOT_OVERLAP");
+	}
+
+	@Test
+	void shouldAllowPatchingASlotWithoutOverlappingItself() throws Exception {
+		Long id = persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), true);
+
+		ResponseEntity<String> response = send(HttpMethod.PATCH, "/api/admin/slots/" + id,
+				new UpdateSlotRequest(null, LocalTime.of(9, 0), LocalTime.of(9, 45), null), true);
+
+		assertThat(response.getStatusCode().value()).isEqualTo(200);
+	}
+
+	@Test
+	void shouldRejectReactivatingASlotThatOverlapsAnActiveOne() throws Exception {
+		Long inactiveId = persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), false);
+		persistSlot(LocalTime.of(9, 15), LocalTime.of(9, 45), true);
 
 		ResponseEntity<String> response = send(HttpMethod.PATCH, "/api/admin/slots/" + inactiveId,
 				new UpdateSlotRequest(null, null, null, true), true);
 
-		assertProblem(response, 409, "RESOURCE_CONFLICT");
+		assertProblem(response, 409, "SLOT_OVERLAP");
 		assertThat(jdbcTemplate.queryForObject("SELECT active FROM slot WHERE id = ?", Boolean.class, inactiveId))
 				.isFalse();
 	}
@@ -295,6 +343,46 @@ final class AdminSlotApiIT extends AdminApiIT {
 		assertThat(response.getStatusCode().isError()).isTrue();
 		assertThat(json(response).path("code").asText()).isNotBlank();
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM slot WHERE id = ?", Integer.class, id)).isEqualTo(1);
+	}
+
+	@Test
+	void shouldAllowOnlyOneOfTwoConcurrentOverlappingCreations() throws Exception {
+		login();
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.APPLICATION_PROBLEM_JSON));
+		headers.set(HttpHeaders.COOKIE, cookies.header());
+		headers.set("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
+		String json = objectMapper.writeValueAsString(
+				new CreateSlotRequest(serviceId, date, LocalTime.of(9, 0), LocalTime.of(9, 30)));
+
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		CountDownLatch start = new CountDownLatch(1);
+		try {
+			List<Future<ResponseEntity<String>>> futures = new ArrayList<>();
+			for (int i = 0; i < 2; i++) {
+				futures.add(pool.submit(() -> {
+					start.await();
+					return restTemplate.exchange("/api/admin/slots", HttpMethod.POST,
+							new HttpEntity<>(json, headers), String.class);
+				}));
+			}
+			start.countDown();
+			List<ResponseEntity<String>> responses = new ArrayList<>();
+			for (Future<ResponseEntity<String>> future : futures) {
+				responses.add(future.get(30, TimeUnit.SECONDS));
+			}
+
+			assertThat(responses).filteredOn(response -> response.getStatusCode().value() == 201).hasSize(1);
+			assertThat(responses).filteredOn(response -> response.getStatusCode().value() == 409
+					&& response.getBody() != null
+					&& response.getBody().contains("\"code\":\"SLOT_OVERLAP\"")).hasSize(1);
+			assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM slot WHERE service_id = ? AND slot_date = ?",
+					Integer.class, serviceId, java.sql.Date.valueOf(date))).isEqualTo(1);
+		}
+		finally {
+			pool.shutdownNow();
+		}
 	}
 
 }

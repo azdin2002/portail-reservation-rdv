@@ -31,6 +31,8 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
 
 	List<Slot> findByServiceIdAndDate(Long serviceId, LocalDate date);
 
+	List<Slot> findByServiceIdAndDateAndActiveTrue(Long serviceId, LocalDate date);
+
 	boolean existsByServiceIdAndDateAndStartTimeAndActiveTrue(Long serviceId, LocalDate date, LocalTime startTime);
 
 	Optional<Slot> findByServiceIdAndDateAndStartTimeAndActiveTrue(Long serviceId, LocalDate date, LocalTime startTime);

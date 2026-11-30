@@ -1,0 +1,5 @@
+# Structured console output for container log collectors (Spring Boot 3.5).
+logging:
+  structured:
+    format:
+      console: ecs

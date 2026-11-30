@@ -1,5 +1,8 @@
 package ma.fpl.rdv.controller.admin;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -29,21 +32,45 @@ public final class AdminServiceController {
 	}
 
 	@GetMapping
+	@ApiResponses({
+			@ApiResponse(responseCode = "401", description = "Authentification requise")
+	})
+	@Operation(summary = "Lister les éléments d'administration")
 	public List<AdminServiceResponse> list() {
 		return service.list();
 	}
 
 	@GetMapping("/{id}")
+	@ApiResponses({
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
+	})
+	@Operation(summary = "Détail d'un élément d'administration")
 	public AdminServiceResponse detail(@PathVariable Long id) {
 		return service.detail(id);
 	}
 
 	@PostMapping
+	@ApiResponses({
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "403", description = "Accès interdit"),
+			@ApiResponse(responseCode = "409", description = "Conflit métier")
+	})
+	@Operation(summary = "Créer une réservation")
 	public ResponseEntity<AdminServiceResponse> create(@Valid @RequestBody CreateServiceRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
 	}
 
 	@PatchMapping("/{id}")
+	@ApiResponses({
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "403", description = "Accès interdit"),
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable"),
+			@ApiResponse(responseCode = "409", description = "Conflit métier")
+	})
+	@Operation(summary = "Modifier un élément d'administration")
 	public AdminServiceResponse update(@PathVariable Long id, @Valid @RequestBody UpdateServiceRequest request) {
 		return service.update(id, request);
 	}

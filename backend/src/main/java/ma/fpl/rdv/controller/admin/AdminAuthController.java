@@ -1,5 +1,8 @@
 package ma.fpl.rdv.controller.admin;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -37,6 +40,12 @@ public final class AdminAuthController {
 	}
 
 	@PostMapping("/login")
+	@ApiResponses({
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "403", description = "Accès interdit")
+	})
+	@Operation(summary = "Connexion administrateur")
 	public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest,
 			HttpServletResponse httpResponse) {
 		try {
@@ -56,6 +65,10 @@ public final class AdminAuthController {
 	}
 
 	@PostMapping("/logout")
+	@ApiResponses({
+			@ApiResponse(responseCode = "403", description = "Accès interdit")
+	})
+	@Operation(summary = "Déconnexion administrateur")
 	public ResponseEntity<Void> logout(HttpServletRequest request) {
 		if (request.getSession(false) != null) {
 			request.getSession(false).invalidate();
@@ -65,6 +78,10 @@ public final class AdminAuthController {
 	}
 
 	@GetMapping("/me")
+	@ApiResponses({
+			@ApiResponse(responseCode = "401", description = "Authentification requise")
+	})
+	@Operation(summary = "Vérifier la session administrateur")
 	public LoginResponse me() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication == null || !authentication.isAuthenticated()) {

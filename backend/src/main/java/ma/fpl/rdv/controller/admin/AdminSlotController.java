@@ -1,5 +1,8 @@
 package ma.fpl.rdv.controller.admin;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -32,22 +35,48 @@ public final class AdminSlotController {
 	}
 
 	@GetMapping("/services/{serviceId}/slots")
+	@ApiResponses({
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
+	})
+	@Operation(summary = "Lister les éléments d'administration")
 	public List<AdminSlotResponse> list(@PathVariable Long serviceId,
 			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 		return service.list(serviceId, date);
 	}
 
 	@GetMapping("/slots/{id}")
+	@ApiResponses({
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
+	})
+	@Operation(summary = "Détail d'un élément d'administration")
 	public AdminSlotResponse detail(@PathVariable Long id) {
 		return service.detail(id);
 	}
 
 	@PostMapping("/slots")
+	@ApiResponses({
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "403", description = "Accès interdit"),
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable"),
+			@ApiResponse(responseCode = "409", description = "Conflit métier")
+	})
+	@Operation(summary = "Créer une réservation")
 	public ResponseEntity<AdminSlotResponse> create(@Valid @RequestBody CreateSlotRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
 	}
 
 	@PatchMapping("/slots/{id}")
+	@ApiResponses({
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "403", description = "Accès interdit"),
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable"),
+			@ApiResponse(responseCode = "409", description = "Conflit métier")
+	})
+	@Operation(summary = "Modifier un élément d'administration")
 	public AdminSlotResponse update(@PathVariable Long id, @Valid @RequestBody UpdateSlotRequest request) {
 		return service.update(id, request);
 	}

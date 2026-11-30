@@ -98,6 +98,17 @@ components:
 
     InternalServerError:
       description: Erreur interne du serveur.
+    ResourceNotFound:
+      description: Route inconnue (code RESOURCE_NOT_FOUND).
+
+    MethodNotAllowed:
+      description: Méthode HTTP non supportée (code METHOD_NOT_ALLOWED).
+
+    PayloadTooLarge:
+      description: Corps de requête supérieur à 64 Ko (code PAYLOAD_TOO_LARGE).
+
+    ServiceUnavailable:
+      description: Dépendance critique indisponible (code SERVICE_UNAVAILABLE).
   
   schemas:
 
@@ -468,6 +479,14 @@ components:
       properties:
         username:
           type: string
+    DemoResponse:
+      type: object
+      required:
+        - burnedMs
+      properties:
+        burnedMs:
+          type: integer
+          format: int64
 paths:
 
   
@@ -904,6 +923,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        # SLOT_OVERLAP when intervals intersect; RESOURCE_CONFLICT otherwise.
         "409":
           $ref: "#/components/responses/Conflict"
 
@@ -936,5 +956,36 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        # SLOT_OVERLAP when intervals intersect; RESOURCE_CONFLICT otherwise.
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /demo/cpu:
+    get:
+      tags:
+        - Demo
+      summary: Bounded CPU load for the HPA demo
+      operationId: demoCpu
+      parameters:
+        - name: ms
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 500
+        - name: X-Demo-Token
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Burned milliseconds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"

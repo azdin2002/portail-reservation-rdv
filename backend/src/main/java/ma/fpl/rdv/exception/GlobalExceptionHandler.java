@@ -8,13 +8,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -51,12 +57,44 @@ public class GlobalExceptionHandler {
 		return validationProblem(errors, "La requête contient des champs invalides.");
 	}
 
+	@ExceptionHandler(ConstraintViolationException.class)
+	public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException exception) {
+		List<Map<String, String>> errors = exception.getConstraintViolations().stream()
+				.map(this::fieldError)
+				.toList();
+		return validationProblem(errors, "La requête contient des champs invalides.");
+	}
+
+	@ExceptionHandler(NoResourceFoundException.class)
+	public ResponseEntity<ProblemDetail> handleUnknownRoute(NoResourceFoundException exception) {
+		return problem(HttpStatus.NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND, "Ressource introuvable.");
+	}
+
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	public ResponseEntity<ProblemDetail> handleUnsupportedMethod(HttpRequestMethodNotSupportedException exception) {
+		return problem(HttpStatus.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED,
+				"Méthode HTTP non autorisée.");
+	}
+
+	@ExceptionHandler(DataAccessResourceFailureException.class)
+	public ResponseEntity<ProblemDetail> handleDataAccessFailure(DataAccessResourceFailureException exception) {
+		LOG.error("Database dependency unavailable ({})", exception.getClass().getSimpleName());
+		return problem(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.SERVICE_UNAVAILABLE,
+				"La base de données est momentanément indisponible.");
+	}
+
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<ProblemDetail> handleUnexpectedException(Exception exception) {
 		// Neither the message nor the stack trace is logged: they may contain secrets.
 		LOG.error("Unexpected error of type {}", exception.getClass().getSimpleName());
 		return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR,
 				"Une erreur inattendue s'est produite.");
+	}
+
+	private Map<String, String> fieldError(ConstraintViolation<?> violation) {
+		String field = violation.getPropertyPath() == null ? "request" : violation.getPropertyPath().toString();
+		return Map.of("field", field, "message",
+				violation.getMessage() == null ? "Valeur invalide" : violation.getMessage());
 	}
 
 	private Map<String, String> fieldError(FieldError error) {
@@ -91,6 +129,8 @@ public class GlobalExceptionHandler {
 			case UNAUTHORIZED -> "Authentification requise";
 			case FORBIDDEN -> "Accès interdit";
 			case SERVICE_UNAVAILABLE -> "Service indisponible";
+			case METHOD_NOT_ALLOWED -> "Méthode non autorisée";
+			case PAYLOAD_TOO_LARGE -> "Requête trop volumineuse";
 			default -> "Erreur interne";
 		};
 	}
