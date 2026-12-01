@@ -30,9 +30,11 @@ public class BookingController {
 
 	@PostMapping
 	@ApiResponses({
+			@ApiResponse(responseCode = "201", description = "Réservation créée"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "404", description = "Ressource introuvable"),
-			@ApiResponse(responseCode = "409", description = "Conflit métier")
+			@ApiResponse(responseCode = "409", description = "Conflit métier"),
+			@ApiResponse(responseCode = "429", description = "Limite de requêtes dépassée (Nginx)")
 	})
 	@Operation(summary = "Créer une réservation")
 	public ResponseEntity<BookingCreatedResponse> create(@Valid @RequestBody CreateBookingRequest request) {
@@ -41,8 +43,10 @@ public class BookingController {
 
 	@PostMapping("/lookup")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Réservation trouvée"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
-			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
+			@ApiResponse(responseCode = "404", description = "Ressource introuvable"),
+			@ApiResponse(responseCode = "429", description = "Limite de requêtes dépassée (Nginx)")
 	})
 	@Operation(summary = "Consulter une réservation par code")
 	public BookingDetailsResponse lookup(@Valid @RequestBody BookingLookupRequest request) {
@@ -51,9 +55,11 @@ public class BookingController {
 
 	@PostMapping("/cancel")
 	@ApiResponses({
+			@ApiResponse(responseCode = "204", description = "Réservation annulée"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "404", description = "Ressource introuvable"),
-			@ApiResponse(responseCode = "409", description = "Conflit métier")
+			@ApiResponse(responseCode = "409", description = "Conflit métier"),
+			@ApiResponse(responseCode = "429", description = "Limite de requêtes dépassée (Nginx)")
 	})
 	@Operation(summary = "Annuler une réservation par code")
 	public ResponseEntity<Void> cancel(@Valid @RequestBody CancelBookingRequest request) {

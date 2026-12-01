@@ -3,6 +3,7 @@ package ma.fpl.rdv.controller.admin;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,7 @@ import ma.fpl.rdv.service.AdminServiceService;
 
 @RestController
 @RequestMapping("/api/admin/services")
+@SecurityRequirement(name = "AdminSession")
 public final class AdminServiceController {
 
 	private final AdminServiceService service;
@@ -33,6 +35,7 @@ public final class AdminServiceController {
 
 	@GetMapping
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Liste des services"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise")
 	})
 	@Operation(summary = "Lister les éléments d'administration")
@@ -42,6 +45,8 @@ public final class AdminServiceController {
 
 	@GetMapping("/{id}")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Détail du service"),
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
 	})
@@ -52,6 +57,7 @@ public final class AdminServiceController {
 
 	@PostMapping
 	@ApiResponses({
+			@ApiResponse(responseCode = "201", description = "Service créé"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "403", description = "Accès interdit"),
@@ -64,6 +70,7 @@ public final class AdminServiceController {
 
 	@PatchMapping("/{id}")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Service modifié"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "403", description = "Accès interdit"),

@@ -83,6 +83,9 @@ Définir les deux variables `APP_ADMIN_BOOTSTRAP_USERNAME` et
 `APP_ADMIN_BOOTSTRAP_PASSWORD` avant le premier démarrage. `AdminBootstrap` crée alors
 **un seul** compte (mot de passe hashé BCrypt) et ne fait rien si la table `admin_user`
 contient déjà un compte ou si l'une des variables manque. Le mot de passe n'est jamais loggé.
+Le nom d'utilisateur doit contenir **3 à 80 caractères** et le mot de passe **au plus 255**,
+sinon l'application refuse de démarrer (un compte hors bornes ne pourrait jamais se
+connecter, et l'amorçage ne s'exécute qu'une fois).
 Pour ajouter un autre administrateur, utiliser la procédure convenue avec l'équipe (aucun
 secret codé en dur dans le code).
 

@@ -29,6 +29,10 @@ public class CatalogController {
 	}
 
 	@GetMapping("/services")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Liste des services actifs"),
+			@ApiResponse(responseCode = "500", description = "Erreur interne du serveur")
+	})
 	@Operation(summary = "Lister les services publics actifs")
 	public List<ServiceResponse> services() {
 		return catalogService.listActiveServices();
@@ -36,6 +40,7 @@ public class CatalogController {
 
 	@GetMapping("/slots")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Créneaux disponibles"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
 	})
@@ -48,6 +53,8 @@ public class CatalogController {
 
 	@GetMapping("/slots/{id}")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Détail du créneau"),
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
 	})
 	@Operation(summary = "Détail d'un créneau réservable")

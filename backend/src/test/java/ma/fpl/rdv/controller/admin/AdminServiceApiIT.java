@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -119,6 +120,35 @@ final class AdminServiceApiIT extends AdminApiIT {
 	void shouldRejectInvalidIanaTimezoneWith400ValidationError() throws Exception {
 		ResponseEntity<String> response = send(HttpMethod.POST, "/api/admin/services",
 				new CreateServiceRequest("it-tz-" + UUID.randomUUID(), null, "Mars/Olympus_Mons"), true);
+
+		assertProblem(response, 400, "VALIDATION_ERROR");
+	}
+
+	@Test
+	void shouldRejectBlankServiceNameWith400ValidationError() throws Exception {
+		ResponseEntity<String> response = send(HttpMethod.POST, "/api/admin/services",
+				new CreateServiceRequest("", null, "Africa/Casablanca"), true);
+
+		assertProblem(response, 400, "VALIDATION_ERROR");
+	}
+
+	@Test
+	void shouldRejectDuplicateNameOnPatchWith409ResourceConflict() throws Exception {
+		String existingName = "it-existing-" + UUID.randomUUID();
+		persistService(existingName, true);
+		Long id = persistService("it-rename-" + UUID.randomUUID(), true);
+
+		ResponseEntity<String> response = send(HttpMethod.PATCH, "/api/admin/services/" + id,
+				new UpdateServiceRequest(existingName, null, null, null), true);
+
+		assertProblem(response, 409, "RESOURCE_CONFLICT");
+	}
+
+	@Test
+	void shouldRejectEmptyServicePatchWith400ValidationError() throws Exception {
+		Long id = persistService("it-empty-patch-" + UUID.randomUUID(), true);
+
+		ResponseEntity<String> response = send(HttpMethod.PATCH, "/api/admin/services/" + id, Map.of(), true);
 
 		assertProblem(response, 400, "VALIDATION_ERROR");
 	}
