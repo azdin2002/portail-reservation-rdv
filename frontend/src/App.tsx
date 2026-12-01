@@ -11,6 +11,8 @@ import {
   ConfirmedBookingDetails,
 } from './pages/BookingFormPage';
 import { ConfirmationPage } from './pages/ConfirmationPage';
+import { BookingLookupPage } from './pages/BookingLookupPage';
+import { BookingCancelPage } from './pages/BookingCancelPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export const App: React.FC = () => {
@@ -62,16 +64,14 @@ export const App: React.FC = () => {
           <Route
             path="/booking/confirmation"
             element={
-              confirmedDetails ? (
-                <ConfirmationPage
-                  confirmedDetails={confirmedDetails}
-                  onOpenLookupModal={handleOpenLookupModal}
-                />
-              ) : (
-                <Navigate to="/services" replace />
-              )
+              <ConfirmationPage
+                confirmedDetails={confirmedDetails}
+                onOpenLookupModal={handleOpenLookupModal}
+              />
             }
           />
+          <Route path="/booking/lookup" element={<BookingLookupPage />} />
+          <Route path="/booking/cancel" element={<BookingCancelPage />} />
           <Route path="/not-found" element={<NotFoundPage />} />
           <Route path="*" element={<Navigate to="/not-found" replace />} />
         </Routes>
