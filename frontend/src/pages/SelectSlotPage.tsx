@@ -1,134 +1,227 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { PublicSlotResponse, ServiceResponse } from '../types/api';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  DOCTOR_INFO,
-  DEFAULT_SERVICES,
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
+import {
   fetchAvailableSlots,
   fetchPublicServices,
+  isApiError,
 } from '../services/api';
+import { ServiceResponse, SlotResponse } from '../types/api';
 import {
   formatFrenchFullDate,
   formatWeekRangeTitle,
+  getMondayIsoDate,
+  getTodayIsoDate,
   getWeekDaysFromMonday,
+  isValidIsoDate,
   parseIsoDate,
   toIsoDate,
 } from '../utils/dateUtils';
 
-interface SelectSlotPageProps {
-  selectedService: ServiceResponse;
-  selectedDate: string;
-  selectedSlot: PublicSlotResponse | null;
-  onChangeService: (service: ServiceResponse) => void;
-  onChangeDate: (date: string) => void;
-  onSelectSlot: (slot: PublicSlotResponse) => void;
+interface SelectSlotLocationState {
+  conflictMessage?: string;
 }
 
-export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
-  selectedService,
-  selectedDate,
-  selectedSlot,
-  onChangeService,
-  onChangeDate,
-  onSelectSlot,
-}) => {
-  const [searchParams] = useSearchParams();
+export const SelectSlotPage: React.FC = () => {
+  const { serviceId: serviceIdParam } = useParams<{ serviceId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
-  const [services, setServices] = useState<ServiceResponse[]>(DEFAULT_SERVICES);
+  const parsedServiceId = Number(serviceIdParam);
+  const hasValidServiceId =
+    Number.isInteger(parsedServiceId) && parsedServiceId > 0;
+
+  const locationState = (location.state as SelectSlotLocationState | null) ?? null;
+  const [conflictBanner, setConflictBanner] = useState<string | null>(
+    locationState?.conflictMessage ?? null
+  );
+
+  const [services, setServices] = useState<ServiceResponse[]>([]);
+  const [loadingService, setLoadingService] = useState(true);
+  const [serviceError, setServiceError] = useState<string | null>(null);
   const [showServiceSelector, setShowServiceSelector] = useState(false);
-  const [mondayIso, setMondayIso] = useState('2026-11-16');
-  const [slots, setSlots] = useState<PublicSlotResponse[]>([]);
+
+  const selectedService =
+    services.find((s) => s.id === parsedServiceId) ?? null;
+  const todayIso = getTodayIsoDate(selectedService?.timezone);
+
+  const queryDate = searchParams.get('date');
+  const initialDate =
+    queryDate && isValidIsoDate(queryDate) && queryDate >= todayIso
+      ? queryDate
+      : todayIso;
+
+  const [selectedDate, setSelectedDate] = useState<string>(initialDate);
+  const [mondayIso, setMondayIso] = useState<string>(() =>
+    getMondayIsoDate(initialDate)
+  );
+
+  const [slots, setSlots] = useState<SlotResponse[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(582); // 09:42
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+  const [slotsNotFound, setSlotsNotFound] = useState(false);
+  const [slotsReloadTick, setSlotsReloadTick] = useState(0);
 
-  // Synchronize URL query param serviceId if provided
   useEffect(() => {
-    fetchPublicServices().then((list) => {
-      if (list.length > 0) {
-        setServices(list);
-        const paramId = Number(searchParams.get('serviceId'));
-        if (paramId) {
-          const found = list.find((s) => s.id === paramId);
-          if (found && found.id !== selectedService.id) {
-            onChangeService(found);
-          }
-        }
+    setConflictBanner(locationState?.conflictMessage ?? null);
+  }, [locationState?.conflictMessage]);
+
+  useEffect(() => {
+    const paramDate = searchParams.get('date');
+    if (paramDate && isValidIsoDate(paramDate) && paramDate >= todayIso) {
+      setSelectedDate(paramDate);
+      setMondayIso(getMondayIsoDate(paramDate));
+    }
+  }, [searchParams, todayIso]);
+
+  const loadServices = useCallback(async () => {
+    if (!hasValidServiceId) {
+      setLoadingService(false);
+      setServiceError('Identifiant de service invalide.');
+      return;
+    }
+    setLoadingService(true);
+    setServiceError(null);
+    try {
+      const list = await fetchPublicServices();
+      setServices(list);
+      if (!list.some((s) => s.id === parsedServiceId)) {
+        setServiceError('Ce service est introuvable ou n’est plus disponible.');
       }
-    });
-  }, [searchParams]);
-
-  // Load slots whenever service or date changes
-  useEffect(() => {
-    let mounted = true;
-    setLoadingSlots(true);
-    fetchAvailableSlots(selectedService.id, selectedDate).then((data) => {
-      if (!mounted) return;
-      setSlots(data);
-      setLoadingSlots(false);
-      // Select default slot (e.g. 09:30 or first available) if none selected or date/service changed
-      const matchingCurrent = data.find(
-        (s) => s.id === selectedSlot?.id && s.available
+    } catch (err) {
+      setServiceError(
+        isApiError(err)
+          ? err.userMessage
+          : 'Impossible de charger les informations du service.'
       );
-      if (!matchingCurrent) {
-        const preferred =
-          data.find((s) => s.startTime === '09:30' && s.available) ||
-          data.find((s) => s.available);
-        if (preferred) {
-          onSelectSlot(preferred);
-        }
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [selectedService.id, selectedDate]);
+    } finally {
+      setLoadingService(false);
+    }
+  }, [hasValidServiceId, parsedServiceId]);
 
-  // Session countdown timer
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+    void loadServices();
+  }, [loadServices]);
 
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+  useEffect(() => {
+    if (!hasValidServiceId) return;
+    let active = true;
+    setLoadingSlots(true);
+    setSlotsError(null);
+    setSlotsNotFound(false);
+
+    fetchAvailableSlots(parsedServiceId, selectedDate)
+      .then((data) => {
+        if (!active) return;
+        setSlots(data);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setSlots([]);
+        if (isApiError(err) && err.status === 404) {
+          setSlotsNotFound(true);
+        }
+        setSlotsError(
+          isApiError(err)
+            ? err.userMessage
+            : 'Impossible de charger les créneaux disponibles.'
+        );
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoadingSlots(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [hasValidServiceId, parsedServiceId, selectedDate, slotsReloadTick]);
+
+  const handleSelectDate = (nextDate: string) => {
+    if (!isValidIsoDate(nextDate) || nextDate < todayIso) return;
+    setConflictBanner(null);
+    setSelectedDate(nextDate);
+    setMondayIso(getMondayIsoDate(nextDate));
+    setSearchParams({ date: nextDate }, { replace: true });
   };
 
-  const weekDays = getWeekDaysFromMonday(mondayIso);
-
   const handleShiftWeek = (deltaDays: number) => {
-    const cur = parseIsoDate(mondayIso);
-    cur.setDate(cur.getDate() + deltaDays);
-    const nextMonday = toIsoDate(cur);
+    const monday = parseIsoDate(mondayIso);
+    monday.setDate(monday.getDate() + deltaDays);
+    const nextMonday = toIsoDate(monday);
     setMondayIso(nextMonday);
-    // Select Tuesday of that week by default
-    const tuesday = new Date(cur);
-    tuesday.setDate(cur.getDate() + 1);
-    onChangeDate(toIsoDate(tuesday));
+
+    const candidateDays = getWeekDaysFromMonday(nextMonday);
+    const firstValidDay = candidateDays.find((d) => d.isoDate >= todayIso);
+    if (firstValidDay) {
+      handleSelectDate(firstValidDay.isoDate);
+    }
   };
 
   const handleResetToday = () => {
-    setMondayIso('2026-11-16');
-    onChangeDate('2026-11-18');
+    handleSelectDate(todayIso);
   };
 
+  const handleChooseSlot = (slot: SlotResponse) => {
+    navigate(`/booking/${slot.id}`, {
+      state: {
+        serviceId: parsedServiceId,
+        date: selectedDate,
+      },
+    });
+  };
+
+  const weekDays = getWeekDaysFromMonday(mondayIso);
   const morningSlots = slots.filter((s) => s.startTime < '12:30');
   const afternoonSlots = slots.filter((s) => s.startTime >= '12:30');
-  const morningAvailableCount = morningSlots.filter((s) => s.available).length;
-  const afternoonAvailableCount = afternoonSlots.filter((s) => s.available).length;
 
-  const handleContinue = () => {
-    if (!selectedSlot) return;
-    navigate('/coordonnees-patient');
-  };
+  if (!hasValidServiceId || (!loadingService && serviceError && !selectedService) || slotsNotFound) {
+    return (
+      <div className="w-full max-w-[820px] mx-auto px-6 py-12">
+        <div
+          role="alert"
+          className="bg-surface-container-lowest rounded-2xl p-8 shadow-md space-y-5 text-center"
+        >
+          <span className="material-symbols-outlined text-[40px] text-error">
+            event_busy
+          </span>
+          <h1 className="font-headline-md text-headline-md text-primary font-bold">
+            Service introuvable
+          </h1>
+          <p className="font-body-md text-body-md text-on-surface-variant">
+            {serviceError ?? slotsError ?? 'Ce service n’est plus disponible.'}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {serviceError && hasValidServiceId && (
+              <button
+                type="button"
+                onClick={() => void loadServices()}
+                className="h-11 px-5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md cursor-pointer"
+              >
+                Réessayer
+              </button>
+            )}
+            <Link
+              to="/services"
+              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-primary text-on-primary hover:bg-secondary font-label-md text-label-md"
+            >
+              <span>Choisir un autre service</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col w-full">
-      {/* Breadcrumb Bar */}
+      {/* Breadcrumb */}
       <div className="w-full bg-surface-container-low/70 py-4 shadow-sm">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
           <nav
@@ -146,97 +239,78 @@ export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
               chevron_right
             </span>
             <Link
-              to="/#services-cabinet"
+              to="/services"
               className="text-on-surface-variant hover:text-primary transition-colors"
             >
-              <span>Motifs de Consultation</span>
+              <span>Services</span>
             </Link>
             <span className="material-symbols-outlined text-[14px] text-outline">
               chevron_right
             </span>
-            <span className="text-primary font-semibold flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
-              <span>
-                {DOCTOR_INFO.name} ({selectedService.name})
-              </span>
+            <span className="text-primary font-semibold">
+              {selectedService ? selectedService.name : 'Chargement...'}
             </span>
           </nav>
         </div>
       </div>
 
-      <div className="w-full max-w-[1280px] mx-auto px-6 lg:px-8 py-8">
-        {/* Page Header */}
-        <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm mb-2">
-              <span className="material-symbols-outlined text-[14px]">
-                event_available
+      <div className="w-full max-w-[1280px] mx-auto px-6 lg:px-8 py-8 space-y-6">
+        {conflictBanner && (
+          <div
+            role="alert"
+            className="bg-error-container text-on-error-container rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-4 shadow-sm"
+          >
+            <div className="flex items-start gap-3">
+              <span className="material-symbols-outlined text-[22px] shrink-0 mt-0.5">
+                warning
               </span>
-              <span>Étape 1 sur 3 • Choix du rendez-vous</span>
+              <p className="font-body-md text-body-md font-medium">
+                {conflictBanner}
+              </p>
             </div>
-            <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">
-              Sélectionnez la date &amp; l&apos;heure de votre consultation
-            </h1>
-            <p className="font-body-md text-body-md text-on-surface-variant mt-1">
-              Choisissez une heure de passage garantie avec le {DOCTOR_INFO.name} pour éviter toute attente au cabinet.
-            </p>
+            <button
+              type="button"
+              onClick={() => setConflictBanner(null)}
+              aria-label="Fermer le message"
+              className="text-on-error-container/80 hover:text-on-error-container cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[20px]">close</span>
+            </button>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-container-lowest shadow-sm text-on-surface-variant font-label-sm text-label-sm">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary-fixed-dim opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-on-tertiary-container"></span>
-              </span>
-              <span>Cabinet du {DOCTOR_INFO.name} ouvert</span>
-            </div>
+        )}
+
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm mb-2">
+            <span className="material-symbols-outlined text-[14px]">
+              event_available
+            </span>
+            <span>Étape 1 sur 3 • Choix de la date et du créneau</span>
           </div>
+          <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">
+            Choisissez une date et un créneau
+          </h1>
+          <p className="font-body-md text-body-md text-on-surface-variant mt-1">
+            Sélectionnez un créneau libre pour poursuivre votre réservation.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Sidebar: Doctor & Motif Info */}
+          {/* Sidebar: Service details */}
           <aside className="lg:col-span-4 flex flex-col gap-6">
-            <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-md relative overflow-hidden">
-              <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-secondary/5 pointer-events-none"></div>
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-on-primary shrink-0 shadow-sm">
-                  <span className="material-symbols-outlined text-[26px]">
-                    stethoscope
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
+            <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-md space-y-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
                   <span className="font-label-sm text-label-sm text-secondary uppercase tracking-wider font-semibold">
-                    Cabinet Médical Individuel
+                    Service sélectionné
                   </span>
-                  <h2 className="font-title-md text-title-md text-primary leading-snug">
-                    {DOCTOR_INFO.name}
+                  <h2 className="font-title-md text-title-md text-primary font-bold mt-1">
+                    {selectedService ? selectedService.name : 'Chargement...'}
                   </h2>
-                  <p className="font-body-md text-body-md text-on-surface-variant mt-1 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[16px] text-outline">
-                      apartment
-                    </span>
-                    <span>{DOCTOR_INFO.officeLocation}</span>
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-5 pt-4 bg-surface-container-low/50 rounded-xl p-3.5 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-on-surface-variant font-body-md text-body-md min-w-0">
-                  <span className="material-symbols-outlined text-[18px] text-secondary shrink-0">
-                    healing
-                  </span>
-                  <div className="truncate">
-                    <span className="block font-semibold text-on-surface text-[13px] truncate">
-                      {selectedService.name}
-                    </span>
-                    <span className="block text-[11px] text-on-surface-variant">
-                      Motif de consultation sélectionné
-                    </span>
-                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowServiceSelector((prev) => !prev)}
-                  className="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-primary transition-colors font-semibold shrink-0 ml-2 cursor-pointer"
+                  className="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-primary transition-colors font-semibold shrink-0 cursor-pointer"
                 >
                   <span>Changer</span>
                   <span className="material-symbols-outlined text-[16px]">
@@ -245,21 +319,28 @@ export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
                 </button>
               </div>
 
-              {showServiceSelector && (
-                <div className="mt-3 p-3 rounded-xl bg-surface-container-low space-y-1.5">
+              {selectedService?.description && (
+                <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                  {selectedService.description}
+                </p>
+              )}
+
+              {showServiceSelector && services.length > 0 && (
+                <div className="p-3 rounded-xl bg-surface-container-low space-y-1.5">
                   <span className="block font-label-sm text-label-sm text-on-surface-variant mb-1">
-                    Choisir un autre motif avec le {DOCTOR_INFO.name} :
+                    Changer de service :
                   </span>
                   {services.map((srv) => (
                     <button
                       key={srv.id}
                       type="button"
                       onClick={() => {
-                        onChangeService(srv);
                         setShowServiceSelector(false);
+                        setConflictBanner(null);
+                        navigate(`/services/${srv.id}/slots?date=${selectedDate}`);
                       }}
                       className={`w-full text-left px-3 py-2 rounded-lg font-label-md text-label-md transition-colors cursor-pointer ${
-                        srv.id === selectedService.id
+                        srv.id === parsedServiceId
                           ? 'bg-primary text-on-primary font-semibold'
                           : 'hover:bg-surface-container-high text-on-surface'
                       }`}
@@ -270,129 +351,57 @@ export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
                 </div>
               )}
 
-              <div className="mt-6 space-y-3.5 pt-5 border-t border-surface-container-low bg-surface-container-lowest">
-                <div className="flex items-center justify-between text-body-md font-body-md">
-                  <span className="text-on-surface-variant flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[18px] text-outline">
-                      schedule
-                    </span>
-                    <span>Horaires du cabinet</span>
+              <div className="pt-4 border-t border-surface-container-low flex items-center justify-between text-body-md font-body-md">
+                <span className="text-on-surface-variant flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-outline">
+                    public
                   </span>
-                  <span className="font-semibold text-on-surface">
-                    08h30 - 17h30
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-body-md font-body-md">
-                  <span className="text-on-surface-variant flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[18px] text-outline">
-                      public
-                    </span>
-                    <span>Fuseau horaire</span>
-                  </span>
-                  <span className="font-semibold text-on-surface text-right">
-                    GMT+1 (Casablanca)
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-body-md font-body-md">
-                  <span className="text-on-surface-variant flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[18px] text-outline">
-                      timer
-                    </span>
-                    <span>Durée de consultation</span>
-                  </span>
-                  <span className="font-semibold text-secondary">
-                    {DOCTOR_INFO.consultationDuration}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm">
-              <div className="flex items-center gap-2.5 mb-3 text-primary">
-                <span className="material-symbols-outlined text-[20px] text-secondary">
-                  health_and_safety
+                  <span>Fuseau horaire</span>
                 </span>
-                <h3 className="font-title-md text-title-md font-semibold">
-                  Consignes médicales préalables
-                </h3>
-              </div>
-              <p className="font-body-md text-body-md text-on-surface-variant mb-4">
-                Pour assurer une prise en charge optimale par le {DOCTOR_INFO.name}, merci de vous munir de :
-              </p>
-              <div className="space-y-2.5">
-                <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low text-on-surface font-label-md text-label-md">
-                  <span className="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">
-                    clinical_notes
-                  </span>
-                  <span>
-                    Carnet de santé ou ordonnances et traitements antérieurs.
-                  </span>
-                </div>
-                <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low text-on-surface font-label-md text-label-md">
-                  <span className="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">
-                    badge
-                  </span>
-                  <span>
-                    Carte d&apos;Assurance Maladie (AMO / CNOPS / CNSS) et CNIE originale.
-                  </span>
-                </div>
-                <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low text-on-surface font-label-md text-label-md">
-                  <span className="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">
-                    lab_profile
-                  </span>
-                  <span>
-                    Résultats d&apos;analyses biologiques ou examens récents.
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-sm flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-tertiary-container flex items-center justify-center text-on-tertiary shrink-0">
-                <span className="material-symbols-outlined text-[20px]">
-                  lock_clock
+                <span className="font-semibold text-on-surface">
+                  {selectedService?.timezone ?? 'Africa/Casablanca'}
                 </span>
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-label-md text-label-md font-semibold text-on-surface">
-                    Session de réservation
+
+              <div className="pt-2">
+                <Link
+                  to="/services"
+                  className="w-full h-11 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md flex items-center justify-center gap-2 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[18px]">
+                    arrow_back
                   </span>
-                  <span
-                    className="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm font-semibold"
-                    id="session-timer"
-                  >
-                    {formatTimer(timeLeft)}
-                  </span>
-                </div>
-                <p className="font-label-sm text-label-sm text-on-surface-variant truncate">
-                  Créneau réservé temporairement pendant 10 minutes.
-                </p>
+                  <span>Changer de service</span>
+                </Link>
               </div>
             </div>
           </aside>
 
-          {/* Right Main Content: Weekly Calendar & Slots */}
+          {/* Main: Date picker & Slots */}
           <div className="lg:col-span-8 flex flex-col gap-6">
-            {/* Weekly Selector */}
-            <section className="bg-surface-container-lowest rounded-2xl p-6 shadow-md">
-              <div className="flex items-center justify-between mb-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
-                    <span className="material-symbols-outlined text-[20px]">
-                      calendar_month
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-title-md text-title-md text-primary font-semibold">
-                      {formatWeekRangeTitle(mondayIso)}
-                    </h3>
-                    <p className="font-label-sm text-label-sm text-on-surface-variant">
-                      Disponibilités de consultation — {DOCTOR_INFO.name}
-                    </p>
-                  </div>
+            <section className="bg-surface-container-lowest rounded-2xl p-6 shadow-md space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-title-md text-title-md text-primary font-semibold">
+                    {formatWeekRangeTitle(mondayIso)}
+                  </h3>
+                  <p className="font-label-sm text-label-sm text-on-surface-variant">
+                    Sélectionnez une date à partir d&apos;aujourd&apos;hui
+                  </p>
                 </div>
-                <div className="flex items-center gap-1.5">
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="slot-date-input" className="sr-only">
+                    Choisir une date
+                  </label>
+                  <input
+                    id="slot-date-input"
+                    type="date"
+                    min={todayIso}
+                    value={selectedDate}
+                    onChange={(e) => handleSelectDate(e.target.value)}
+                    className="h-9 px-3 rounded-lg bg-surface-container-low text-on-surface font-label-md text-label-md focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                  />
                   <button
                     type="button"
                     onClick={() => handleShiftWeek(-7)}
@@ -423,14 +432,17 @@ export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-2.5">
+              <div className="grid grid-cols-7 gap-2">
                 {weekDays.map((day) => {
                   const isSelected = day.isoDate === selectedDate;
-                  if (day.isClosed) {
+                  const isPast = day.isoDate < todayIso;
+
+                  if (isPast) {
                     return (
                       <div
                         key={day.isoDate}
-                        className="flex flex-col items-center p-3 rounded-xl bg-surface-container-low/40 opacity-50 cursor-not-allowed text-center"
+                        aria-disabled="true"
+                        className="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-surface-container-low/40 opacity-50 cursor-not-allowed text-center"
                       >
                         <span className="font-label-sm text-label-sm text-outline uppercase">
                           {day.dayShort}
@@ -439,7 +451,7 @@ export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
                           {day.dayNumber}
                         </span>
                         <span className="font-label-sm text-[10px] text-outline">
-                          Fermé
+                          Passé
                         </span>
                       </div>
                     );
@@ -449,23 +461,14 @@ export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
                     <button
                       key={day.isoDate}
                       type="button"
-                      onClick={() => onChangeDate(day.isoDate)}
+                      onClick={() => handleSelectDate(day.isoDate)}
+                      aria-pressed={isSelected}
                       className={
                         isSelected
-                          ? 'group relative flex flex-col items-center p-3 rounded-xl bg-primary text-on-primary transition-all text-center shadow-md cursor-pointer'
-                          : 'group flex flex-col items-center p-3 rounded-xl bg-surface-container-lowest hover:bg-surface-container-low transition-all text-center cursor-pointer'
+                          ? 'flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-primary text-on-primary transition-all text-center shadow-md cursor-pointer'
+                          : 'flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all text-center cursor-pointer'
                       }
                     >
-                      {isSelected && (
-                        <div className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center">
-                          <span
-                            className="material-symbols-outlined text-[11px]"
-                            style={{ fontVariationSettings: "'FILL' 1" }}
-                          >
-                            check
-                          </span>
-                        </div>
-                      )}
                       <span
                         className={
                           isSelected
@@ -484,301 +487,162 @@ export const SelectSlotPage: React.FC<SelectSlotPageProps> = ({
                       >
                         {day.dayNumber}
                       </span>
-                      <span
-                        className={
-                          isSelected
-                            ? 'px-2 py-0.5 rounded-full bg-on-primary text-primary font-label-sm text-[10px] font-bold'
-                            : 'px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-[10px]'
-                        }
-                      >
-                        {day.freeSlotsCount}{' '}
-                        {day.freeSlotsCount > 1 ? 'libres' : 'libre'}
-                      </span>
                     </button>
                   );
                 })}
               </div>
             </section>
 
-            {/* Time Slots Grid */}
             <section className="bg-surface-container-lowest rounded-2xl p-6 shadow-md">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-full bg-secondary"></span>
-                    <h3 className="font-title-md text-title-md text-primary font-bold">
-                      {formatFrenchFullDate(selectedDate)} — Consultations
-                    </h3>
-                  </div>
+                  <h3 className="font-title-md text-title-md text-primary font-bold">
+                    {formatFrenchFullDate(selectedDate)}
+                  </h3>
                   <p className="font-label-sm text-label-sm text-on-surface-variant mt-0.5">
-                    Choisissez l&apos;heure précise de votre passage avec le {DOCTOR_INFO.name}
+                    Cliquez sur un créneau disponible pour réserver
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-4 text-label-sm font-label-sm bg-surface-container-low px-3.5 py-2 rounded-xl">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-md bg-surface-container-lowest shadow-sm"></span>
-                    <span className="text-on-surface-variant">Disponible</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-md bg-secondary shadow-sm"></span>
-                    <span className="text-on-surface font-semibold">
-                      Sélectionné
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-md bg-surface-container-high"></span>
-                    <span className="text-outline">Réservé</span>
-                  </div>
-                </div>
+                {!loadingSlots && !slotsError && (
+                  <span className="font-label-md text-label-md text-on-surface-variant">
+                    {slots.length}{' '}
+                    {slots.length > 1
+                      ? 'créneaux disponibles'
+                      : 'créneau disponible'}
+                  </span>
+                )}
               </div>
 
-              {loadingSlots ? (
-                <div className="py-12 text-center text-on-surface-variant font-body-md">
-                  Chargement des créneaux du {DOCTOR_INFO.name}...
-                </div>
-              ) : (
-                <div className="space-y-8">
-                  {/* Morning */}
-                  <div>
-                    <div className="flex items-center gap-2 mb-3.5">
-                      <span className="material-symbols-outlined text-[20px] text-secondary">
-                        wb_twilight
-                      </span>
-                      <h4 className="font-label-lg text-label-lg text-primary font-semibold uppercase tracking-wider">
-                        Matinée • 09h00 à 12h00
-                      </h4>
-                      <span className="ml-auto font-label-sm text-label-sm text-on-surface-variant">
-                        {morningAvailableCount} créneaux disponibles
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-                      {morningSlots.map((slot) => {
-                        const isSelected = selectedSlot?.id === slot.id;
-                        if (!slot.available) {
-                          return (
-                            <div
-                              key={slot.id}
-                              className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low/50 cursor-not-allowed opacity-60 text-left"
-                            >
-                              <div className="flex flex-col">
-                                <span className="font-title-md text-title-md font-medium text-outline">
-                                  {slot.startTime} - {slot.endTime}
-                                </span>
-                                <span className="font-label-sm text-label-sm text-outline mt-0.5 flex items-center gap-1">
-                                  <span className="material-symbols-outlined text-[14px]">
-                                    block
-                                  </span>
-                                  Réservé
-                                </span>
-                              </div>
-                              <span className="material-symbols-outlined text-[20px] text-outline">
-                                lock
-                              </span>
-                            </div>
-                          );
-                        }
-
-                        if (isSelected) {
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              onClick={() => onSelectSlot(slot)}
-                              className="slot-card group flex items-center justify-between p-3.5 rounded-xl bg-primary text-on-primary shadow-md text-left cursor-pointer"
-                            >
-                              <div className="flex flex-col">
-                                <span className="font-title-md text-title-md font-bold text-on-primary">
-                                  {slot.startTime} - {slot.endTime}
-                                </span>
-                                <span className="font-label-sm text-label-sm text-on-primary/90 font-semibold flex items-center gap-1 mt-0.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-secondary-fixed"></span>
-                                  Sélectionné par vous
-                                </span>
-                              </div>
-                              <div className="w-7 h-7 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center shadow-sm">
-                                <span
-                                  className="material-symbols-outlined text-[18px]"
-                                  style={{ fontVariationSettings: "'FILL' 1" }}
-                                >
-                                  check
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        }
-
-                        return (
-                          <button
-                            key={slot.id}
-                            type="button"
-                            onClick={() => onSelectSlot(slot)}
-                            className="slot-card group flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all text-left cursor-pointer"
-                          >
-                            <div className="flex flex-col">
-                              <span className="font-title-md text-title-md font-semibold text-on-surface group-hover:text-primary">
-                                {slot.startTime} - {slot.endTime}
-                              </span>
-                              <span className="font-label-sm text-label-sm text-on-tertiary-container font-medium flex items-center gap-1 mt-0.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
-                                Disponible
-                              </span>
-                            </div>
-                            <span className="material-symbols-outlined text-[20px] text-outline group-hover:text-primary">
-                              radio_button_unchecked
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Afternoon */}
-                  <div>
-                    <div className="flex items-center gap-2 mb-3.5">
-                      <span className="material-symbols-outlined text-[20px] text-secondary">
-                        light_mode
-                      </span>
-                      <h4 className="font-label-lg text-label-lg text-primary font-semibold uppercase tracking-wider">
-                        Après-midi • 14h00 à 17h00
-                      </h4>
-                      <span className="ml-auto font-label-sm text-label-sm text-on-surface-variant">
-                        {afternoonAvailableCount} créneaux disponibles
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-                      {afternoonSlots.map((slot) => {
-                        const isSelected = selectedSlot?.id === slot.id;
-                        if (!slot.available) {
-                          return (
-                            <div
-                              key={slot.id}
-                              className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low/50 cursor-not-allowed opacity-60 text-left"
-                            >
-                              <div className="flex flex-col">
-                                <span className="font-title-md text-title-md font-medium text-outline">
-                                  {slot.startTime} - {slot.endTime}
-                                </span>
-                                <span className="font-label-sm text-label-sm text-outline mt-0.5 flex items-center gap-1">
-                                  <span className="material-symbols-outlined text-[14px]">
-                                    block
-                                  </span>
-                                  Réservé
-                                </span>
-                              </div>
-                              <span className="material-symbols-outlined text-[20px] text-outline">
-                                lock
-                              </span>
-                            </div>
-                          );
-                        }
-
-                        if (isSelected) {
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              onClick={() => onSelectSlot(slot)}
-                              className="slot-card group flex items-center justify-between p-3.5 rounded-xl bg-primary text-on-primary shadow-md text-left cursor-pointer"
-                            >
-                              <div className="flex flex-col">
-                                <span className="font-title-md text-title-md font-bold text-on-primary">
-                                  {slot.startTime} - {slot.endTime}
-                                </span>
-                                <span className="font-label-sm text-label-sm text-on-primary/90 font-semibold flex items-center gap-1 mt-0.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-secondary-fixed"></span>
-                                  Sélectionné par vous
-                                </span>
-                              </div>
-                              <div className="w-7 h-7 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center shadow-sm">
-                                <span
-                                  className="material-symbols-outlined text-[18px]"
-                                  style={{ fontVariationSettings: "'FILL' 1" }}
-                                >
-                                  check
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        }
-
-                        return (
-                          <button
-                            key={slot.id}
-                            type="button"
-                            onClick={() => onSelectSlot(slot)}
-                            className="slot-card group flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all text-left cursor-pointer"
-                          >
-                            <div className="flex flex-col">
-                              <span className="font-title-md text-title-md font-semibold text-on-surface group-hover:text-primary">
-                                {slot.startTime} - {slot.endTime}
-                              </span>
-                              <span className="font-label-sm text-label-sm text-on-tertiary-container font-medium flex items-center gap-1 mt-0.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
-                                Disponible
-                              </span>
-                            </div>
-                            <span className="material-symbols-outlined text-[20px] text-outline group-hover:text-primary">
-                              radio_button_unchecked
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+              {loadingSlots && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="py-12 text-center text-on-surface-variant font-body-md"
+                >
+                  Chargement des créneaux disponibles...
                 </div>
               )}
-            </section>
 
-            {/* Bottom Summary & Action Bar */}
-            <section className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-              <div className="flex items-center gap-4 w-full md:w-auto">
-                <div className="w-14 h-14 rounded-2xl bg-secondary-fixed flex items-center justify-center text-on-secondary-fixed-variant shrink-0 shadow-sm">
-                  <span className="material-symbols-outlined text-[28px]">
-                    event_seat
-                  </span>
-                </div>
-                <div>
-                  <span className="font-label-sm text-label-sm text-secondary uppercase font-bold tracking-wider">
-                    Consultation médicale sélectionnée
-                  </span>
-                  <p className="font-title-md text-title-md text-primary font-bold">
-                    {formatFrenchFullDate(selectedDate)}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 text-on-surface-variant font-label-md text-label-md mt-0.5">
-                    <span className="material-symbols-outlined text-[16px] text-secondary">
-                      schedule
+              {!loadingSlots && slotsError && (
+                <div
+                  role="alert"
+                  className="p-5 rounded-xl bg-error-container text-on-error-container flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="material-symbols-outlined text-[22px]">
+                      error
                     </span>
-                    <span className="font-semibold text-on-surface">
-                      {selectedSlot
-                        ? `${selectedSlot.startTime} à ${selectedSlot.endTime}`
-                        : 'Aucun créneau'}
-                    </span>
-                    <span>•</span>
-                    <span>
-                      {DOCTOR_INFO.name} — Cabinet de Consultation
-                    </span>
+                    <p className="font-body-md text-body-md font-medium">
+                      {slotsError}
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setSlotsReloadTick((t) => t + 1)}
+                    className="h-10 px-5 rounded-xl bg-primary text-on-primary hover:bg-secondary font-label-md text-label-md transition-colors cursor-pointer shrink-0"
+                  >
+                    Réessayer
+                  </button>
                 </div>
-              </div>
-              <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-                <Link
-                  to="/"
-                  className="px-5 h-12 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-on-surface font-label-lg text-label-lg flex items-center justify-center"
-                >
-                  Précédent
-                </Link>
-                <button
-                  type="button"
-                  disabled={!selectedSlot}
-                  onClick={handleContinue}
-                  className="px-7 h-12 rounded-xl bg-primary hover:bg-secondary disabled:opacity-50 text-on-primary transition-all font-label-lg text-label-lg flex items-center justify-center gap-2 shadow-md hover:shadow-lg cursor-pointer"
-                >
-                  <span>Continuer vers les coordonnées du patient</span>
-                  <span className="material-symbols-outlined text-[18px]">
-                    arrow_forward
+              )}
+
+              {!loadingSlots && !slotsError && slots.length === 0 && (
+                <div className="py-12 text-center space-y-2">
+                  <span className="material-symbols-outlined text-[36px] text-outline">
+                    event_busy
                   </span>
-                </button>
-              </div>
+                  <p className="font-title-md text-title-md text-primary font-semibold">
+                    Aucun créneau disponible pour cette date
+                  </p>
+                  <p className="font-body-md text-body-md text-on-surface-variant">
+                    Essayez une autre journée dans le sélecteur ci-dessus.
+                  </p>
+                </div>
+              )}
+
+              {!loadingSlots && !slotsError && slots.length > 0 && (
+                <div className="space-y-8">
+                  {morningSlots.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-3.5">
+                        <span className="material-symbols-outlined text-[20px] text-secondary">
+                          wb_twilight
+                        </span>
+                        <h4 className="font-label-lg text-label-lg text-primary font-semibold uppercase tracking-wider">
+                          Matin
+                        </h4>
+                        <span className="ml-auto font-label-sm text-label-sm text-on-surface-variant">
+                          {morningSlots.length}{' '}
+                          {morningSlots.length > 1 ? 'créneaux' : 'créneau'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                        {morningSlots.map((slot) => (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            onClick={() => handleChooseSlot(slot)}
+                            className="group flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low hover:bg-primary hover:text-on-primary transition-all text-left cursor-pointer"
+                          >
+                            <div className="flex flex-col">
+                              <span className="font-title-md text-title-md font-semibold text-on-surface group-hover:text-on-primary">
+                                {slot.startTime} - {slot.endTime}
+                              </span>
+                              <span className="font-label-sm text-label-sm text-on-tertiary-container group-hover:text-on-primary/90 font-medium flex items-center gap-1 mt-0.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-on-tertiary-container group-hover:bg-on-primary"></span>
+                                Disponible
+                              </span>
+                            </div>
+                            <span className="material-symbols-outlined text-[20px] text-outline group-hover:text-on-primary">
+                              arrow_forward
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {afternoonSlots.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-3.5">
+                        <span className="material-symbols-outlined text-[20px] text-secondary">
+                          light_mode
+                        </span>
+                        <h4 className="font-label-lg text-label-lg text-primary font-semibold uppercase tracking-wider">
+                          Après-midi
+                        </h4>
+                        <span className="ml-auto font-label-sm text-label-sm text-on-surface-variant">
+                          {afternoonSlots.length}{' '}
+                          {afternoonSlots.length > 1 ? 'créneaux' : 'créneau'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                        {afternoonSlots.map((slot) => (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            onClick={() => handleChooseSlot(slot)}
+                            className="group flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low hover:bg-primary hover:text-on-primary transition-all text-left cursor-pointer"
+                          >
+                            <div className="flex flex-col">
+                              <span className="font-title-md text-title-md font-semibold text-on-surface group-hover:text-on-primary">
+                                {slot.startTime} - {slot.endTime}
+                              </span>
+                              <span className="font-label-sm text-label-sm text-on-tertiary-container group-hover:text-on-primary/90 font-medium flex items-center gap-1 mt-0.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-on-tertiary-container group-hover:bg-on-primary"></span>
+                                Disponible
+                              </span>
+                            </div>
+                            <span className="material-symbols-outlined text-[20px] text-outline group-hover:text-on-primary">
+                              arrow_forward
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           </div>
         </div>
