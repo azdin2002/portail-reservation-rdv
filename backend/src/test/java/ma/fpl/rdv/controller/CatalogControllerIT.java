@@ -16,7 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import ma.fpl.rdv.AbstractIntegrationTest;
@@ -28,7 +27,6 @@ import ma.fpl.rdv.repository.ServiceTypeRepository;
 import ma.fpl.rdv.repository.SlotRepository;
 
 @AutoConfigureMockMvc
-@WithMockUser // Spring Security is configured in step 7; until then public routes need a test user.
 final class CatalogControllerIT extends AbstractIntegrationTest {
 
 	private static final LocalDate DAY = LocalDate.of(2035, 1, 10);

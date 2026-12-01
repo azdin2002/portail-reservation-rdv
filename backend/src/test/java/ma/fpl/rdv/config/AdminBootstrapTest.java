@@ -1,6 +1,7 @@
 package ma.fpl.rdv.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,30 @@ final class AdminBootstrapTest {
 	void shouldNotCreateAdminWhenBootstrapVariablesAreMissing() throws Exception {
 		new AdminBootstrap(adminUserRepository, passwordEncoder, "", "").run(null);
 		new AdminBootstrap(adminUserRepository, passwordEncoder, "it-admin", "").run(null);
+
+		verifyNoInteractions(adminUserRepository);
+	}
+
+	@Test
+	void shouldRefuseBootstrapUsernameThatCouldNeverLogIn() {
+		String password = "it-password-" + UUID.randomUUID();
+
+		assertThatThrownBy(() -> new AdminBootstrap(adminUserRepository, passwordEncoder, "zz", password))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("APP_ADMIN_BOOTSTRAP_USERNAME")
+				.hasMessageNotContaining(password);
+
+		verifyNoInteractions(adminUserRepository);
+	}
+
+	@Test
+	void shouldRefuseBootstrapPasswordLongerThanTheLoginLimit() {
+		String password = "x".repeat(256);
+
+		assertThatThrownBy(() -> new AdminBootstrap(adminUserRepository, passwordEncoder, "it-admin", password))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("APP_ADMIN_BOOTSTRAP_PASSWORD")
+				.hasMessageNotContaining(password);
 
 		verifyNoInteractions(adminUserRepository);
 	}

@@ -3,6 +3,7 @@ package ma.fpl.rdv.controller.admin;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -41,9 +42,11 @@ public final class AdminAuthController {
 
 	@PostMapping("/login")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Authentification réussie"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
-			@ApiResponse(responseCode = "403", description = "Accès interdit")
+			@ApiResponse(responseCode = "403", description = "Accès interdit"),
+			@ApiResponse(responseCode = "429", description = "Limite de requêtes dépassée (Nginx)")
 	})
 	@Operation(summary = "Connexion administrateur")
 	public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest,
@@ -65,7 +68,10 @@ public final class AdminAuthController {
 	}
 
 	@PostMapping("/logout")
+	@SecurityRequirement(name = "AdminSession")
 	@ApiResponses({
+			@ApiResponse(responseCode = "204", description = "Déconnexion réussie"),
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "403", description = "Accès interdit")
 	})
 	@Operation(summary = "Déconnexion administrateur")
@@ -78,8 +84,11 @@ public final class AdminAuthController {
 	}
 
 	@GetMapping("/me")
+	@SecurityRequirement(name = "AdminSession")
 	@ApiResponses({
-			@ApiResponse(responseCode = "401", description = "Authentification requise")
+			@ApiResponse(responseCode = "200", description = "Administrateur authentifié"),
+			@ApiResponse(responseCode = "401", description = "Authentification requise"),
+			@ApiResponse(responseCode = "403", description = "Accès interdit")
 	})
 	@Operation(summary = "Vérifier la session administrateur")
 	public LoginResponse me() {

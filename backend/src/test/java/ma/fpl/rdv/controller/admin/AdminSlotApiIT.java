@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -211,6 +212,24 @@ final class AdminSlotApiIT extends AdminApiIT {
 	}
 
 	@Test
+	void shouldRejectInvalidTimesOnPatchWith400ValidationError() throws Exception {
+		Long id = persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), true);
+
+		ResponseEntity<String> response = send(HttpMethod.PATCH, "/api/admin/slots/" + id,
+				new UpdateSlotRequest(null, LocalTime.of(10, 0), LocalTime.of(9, 0), null), true);
+
+		assertProblem(response, 400, "VALIDATION_ERROR");
+	}
+
+	@Test
+	void shouldReturn404ServiceNotFoundWhenListingSlotsOfUnknownService() throws Exception {
+		ResponseEntity<String> response = send(HttpMethod.GET,
+				"/api/admin/services/999999/slots?date=" + date, null, false);
+
+		assertProblem(response, 404, "SERVICE_NOT_FOUND");
+	}
+
+	@Test
 	void shouldRejectDuplicateActiveSlotStartWith409SlotOverlap() throws Exception {
 		persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), true);
 
@@ -267,6 +286,15 @@ final class AdminSlotApiIT extends AdminApiIT {
 		assertProblem(response, 409, "SLOT_OVERLAP");
 		assertThat(jdbcTemplate.queryForObject("SELECT active FROM slot WHERE id = ?", Boolean.class, inactiveId))
 				.isFalse();
+	}
+
+	@Test
+	void shouldRejectEmptySlotPatchWith400ValidationError() throws Exception {
+		Long id = persistSlot(LocalTime.of(9, 0), LocalTime.of(9, 30), true);
+
+		ResponseEntity<String> response = send(HttpMethod.PATCH, "/api/admin/slots/" + id, Map.of(), true);
+
+		assertProblem(response, 400, "VALIDATION_ERROR");
 	}
 
 	@Test

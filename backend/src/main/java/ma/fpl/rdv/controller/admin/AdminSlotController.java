@@ -3,6 +3,7 @@ package ma.fpl.rdv.controller.admin;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -26,6 +27,7 @@ import ma.fpl.rdv.service.AdminSlotService;
 
 @RestController
 @RequestMapping("/api/admin")
+@SecurityRequirement(name = "AdminSession")
 public final class AdminSlotController {
 
 	private final AdminSlotService service;
@@ -36,6 +38,8 @@ public final class AdminSlotController {
 
 	@GetMapping("/services/{serviceId}/slots")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Créneaux du service pour la date demandée"),
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
 	})
@@ -47,6 +51,8 @@ public final class AdminSlotController {
 
 	@GetMapping("/slots/{id}")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Détail du créneau"),
+			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "404", description = "Ressource introuvable")
 	})
@@ -57,6 +63,7 @@ public final class AdminSlotController {
 
 	@PostMapping("/slots")
 	@ApiResponses({
+			@ApiResponse(responseCode = "201", description = "Créneau créé"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "403", description = "Accès interdit"),
@@ -70,6 +77,7 @@ public final class AdminSlotController {
 
 	@PatchMapping("/slots/{id}")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Créneau modifié"),
 			@ApiResponse(responseCode = "400", description = "Requête invalide"),
 			@ApiResponse(responseCode = "401", description = "Authentification requise"),
 			@ApiResponse(responseCode = "403", description = "Accès interdit"),

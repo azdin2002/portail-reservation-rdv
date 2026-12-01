@@ -28,6 +28,8 @@ tags:
     description: Gestion des services
   - name: Admin Slots
     description: Gestion des créneaux
+  - name: Demo
+    description: Endpoint de démonstration réservé aux opérations (jeton X-Demo-Token)
 
 security:
   - {}
@@ -172,10 +174,13 @@ components:
           minLength: 1
           maxLength: 100
         description:
-          type: string
+          type:
+            - string
+            - "null"
           maxLength: 255
         timezone:
           type: string
+          minLength: 1
           maxLength: 64
           example: Africa/Casablanca
 
@@ -218,10 +223,12 @@ components:
           format: date
         startTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         endTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
 
     SlotDetailResponse:
       type: object
@@ -249,10 +256,12 @@ components:
           format: date
         startTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         endTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
 
     AdminSlotResponse:
       type: object
@@ -276,10 +285,12 @@ components:
           format: date
         startTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         endTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         active:
           type: boolean
         bookingStatus:
@@ -300,15 +311,18 @@ components:
         serviceId:
           type: integer
           format: int64
+          exclusiveMinimum: 0
         date:
           type: string
           format: date
         startTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         endTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
 
     SlotPatchRequest:
       type: object
@@ -319,10 +333,12 @@ components:
           format: date
         startTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         endTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         active:
           type: boolean
 
@@ -340,6 +356,7 @@ components:
         slotId:
           type: integer
           format: int64
+          exclusiveMinimum: 0
         name:
           type: string
           minLength: 1
@@ -347,14 +364,19 @@ components:
         email:
           type: string
           format: email
+          minLength: 1
           maxLength: 254
 
     BookingCreatedResponse:
       type: object
       required:
         - bookingId
-        - confirmationCode
+        - serviceName
+        - date
+        - startTime
+        - endTime
         - status
+        - confirmationCode
       properties:
         bookingId:
           type: integer
@@ -373,10 +395,12 @@ components:
           format: date
         startTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         endTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
 
     BookingCodeRequest:
       type: object
@@ -388,36 +412,6 @@ components:
           minLength: 1
           maxLength: 64
           writeOnly: true
-
-    BookingResponse:
-      type: object
-      required:
-        - bookingId
-        - status
-        - serviceName
-        - date
-        - startTime
-        - endTime
-      properties:
-        bookingId:
-          type: integer
-          format: int64
-        status:
-          type: string
-          enum:
-            - CONFIRMED
-            - CANCELLED
-        serviceName:
-          type: string
-        date:
-          type: string
-          format: date
-        startTime:
-          type: string
-          format: time
-        endTime:
-          type: string
-          format: time
 
     BookingDetailsResponse:
       type: object
@@ -441,10 +435,12 @@ components:
           format: date
         startTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
         endTime:
           type: string
-          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: "09:00"
 
     # ==========================================
     # ADMIN AUTHENTICATION DTOs
@@ -459,9 +455,12 @@ components:
         username:
           type: string
           minLength: 3
+          maxLength: 80
         password:
           type: string
           format: password
+          minLength: 1
+          maxLength: 255
           writeOnly: true
 
     LoginResponse:
@@ -472,13 +471,6 @@ components:
         username:
           type: string
 
-    AdminMeResponse:
-      type: object
-      required:
-        - username
-      properties:
-        username:
-          type: string
     DemoResponse:
       type: object
       required:
@@ -542,6 +534,8 @@ paths:
                   $ref: "#/components/schemas/SlotResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /slots/{id}:
     get:
@@ -558,6 +552,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SlotDetailResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -665,14 +661,14 @@ paths:
         "200":
           description: Authentication successful
           headers:
-          Set-Cookie:
-            description: |
-              May set the SESSION cookie and the XSRF-TOKEN cookie.
-              SESSION is HttpOnly.
-              XSRF-TOKEN is readable by the frontend to obtain
-              the value sent in the X-XSRF-TOKEN request header.
-            schema:
-              type: string
+            Set-Cookie:
+              description: |
+                May set the SESSION cookie and the XSRF-TOKEN cookie.
+                SESSION is HttpOnly.
+                XSRF-TOKEN is readable by the frontend to obtain
+                the value sent in the X-XSRF-TOKEN request header.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -681,6 +677,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -698,7 +696,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminMeResponse"
+                $ref: "#/components/schemas/LoginResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -794,6 +792,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminServiceResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -830,6 +830,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   # ==========================================
   # ADMIN SLOTS
@@ -865,6 +867,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AdminSlotResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -887,6 +891,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminSlotResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -956,6 +962,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         # SLOT_OVERLAP when intervals intersect; RESOURCE_CONFLICT otherwise.
         "409":
           $ref: "#/components/responses/Conflict"

@@ -111,6 +111,26 @@ final class AdminAuthIT extends AdminApiIT {
 	}
 
 	@Test
+	void shouldReturn401OnLogoutWithoutSessionButWithValidCsrfToken() throws Exception {
+		send(HttpMethod.GET, "/api/admin/me", null, false);
+		assertThat(cookies.get("XSRF-TOKEN")).as("readable CSRF cookie").isNotBlank();
+
+		ResponseEntity<String> response = send(HttpMethod.POST, "/api/admin/logout", null, true);
+
+		assertProblem(response, 401, "UNAUTHORIZED");
+	}
+
+	@Test
+	void shouldRejectTooShortUsernameWith400ValidationError() throws Exception {
+		send(HttpMethod.GET, "/api/admin/me", null, false);
+
+		ResponseEntity<String> response = send(HttpMethod.POST, "/api/admin/login",
+				new LoginRequest("ab", ADMIN_PASSWORD), true);
+
+		assertProblem(response, 400, "VALIDATION_ERROR");
+	}
+
+	@Test
 	void shouldReturnGeneric401ForBadCredentials() throws Exception {
 		String wrongPassword = "wrong-" + UUID.randomUUID();
 
