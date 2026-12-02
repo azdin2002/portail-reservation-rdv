@@ -28,6 +28,8 @@ services:
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:?set SESSION_COOKIE_SECURE=false in backend/.env for plain HTTP}
       DEMO_ENABLED: ${DEMO_ENABLED:?set DEMO_ENABLED in backend/.env}
       DEMO_TOKEN: ${DEMO_TOKEN:?set DEMO_TOKEN in backend/.env}
+      APP_ADMIN_BOOTSTRAP_USERNAME: ${APP_ADMIN_BOOTSTRAP_USERNAME:?set APP_ADMIN_BOOTSTRAP_USERNAME in backend/.env}
+      APP_ADMIN_BOOTSTRAP_PASSWORD: ${APP_ADMIN_BOOTSTRAP_PASSWORD:?set APP_ADMIN_BOOTSTRAP_PASSWORD in backend/.env}
     depends_on:
       db:
         condition: service_healthy
