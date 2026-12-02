@@ -36,10 +36,10 @@ export interface BookingCreatedResponse {
   bookingId: number;
   confirmationCode: string;
   status: 'CONFIRMED';
-  serviceName?: string;
-  date?: string; // YYYY-MM-DD
-  startTime?: string; // HH:mm
-  endTime?: string; // HH:mm
+  serviceName: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
 }
 
 export interface BookingCodeRequest {
