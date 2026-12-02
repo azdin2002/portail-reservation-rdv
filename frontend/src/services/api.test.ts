@@ -6,8 +6,11 @@ import {
   ApiError,
   cancelBooking,
   createBooking,
+  fetchAdminServices,
+  getAdminMe,
   isApiError,
   mapApiErrorMessage,
+  subscribeUnauthorized,
 } from './api';
 
 function makeResponse(
@@ -280,6 +283,31 @@ describe('api service layer', () => {
       expect(apiError.code).toBe('NETWORK_ERROR');
       expect(apiError.errors).toEqual([]);
       expect(apiError.userMessage).toBe(mapApiErrorMessage(0));
+    });
+  });
+
+  describe('unauthorized listener', () => {
+    it('notifies subscribers on 401 from protected admin endpoints but not /admin/me or /admin/login', async () => {
+      const listener = vi.fn();
+      const unsubscribe = subscribeUnauthorized(listener);
+
+      fetchMock
+        .mockResolvedValueOnce(makeResponse(401, JSON.stringify({ status: 401 }), { 'content-type': 'application/json' }))
+        .mockResolvedValueOnce(makeResponse(401, JSON.stringify({ status: 401 }), { 'content-type': 'application/json' }))
+        .mockResolvedValueOnce(makeResponse(401, JSON.stringify({ status: 401 }), { 'content-type': 'application/json' }));
+
+      await expect(getAdminMe()).rejects.toBeInstanceOf(ApiError);
+      expect(listener).not.toHaveBeenCalled();
+
+      await expect(
+        adminLogin({ username: 'admin', password: 'wrong' })
+      ).rejects.toBeInstanceOf(ApiError);
+      expect(listener).not.toHaveBeenCalled();
+
+      await expect(fetchAdminServices()).rejects.toBeInstanceOf(ApiError);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
     });
   });
 });

@@ -27,6 +27,16 @@ export const API_BASE_URL =
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+export function subscribeUnauthorized(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode;
@@ -80,6 +90,8 @@ export function mapApiErrorMessage(status: number, code?: string): string {
       return 'Le délai d’annulation pour ce rendez-vous est dépassé.';
     case 'RESOURCE_CONFLICT':
       return 'Conflit avec une ressource existante.';
+    case 'UNAUTHORIZED':
+      return 'Authentification requise ou session expirée.';
     case 'RATE_LIMIT_EXCEEDED':
       return 'Trop de requêtes effectuées. Merci de patienter quelques instants avant de réessayer.';
     case 'PAYLOAD_TOO_LARGE':
@@ -202,6 +214,16 @@ async function request<T>(
   }
 
   if (!res.ok) {
+    if (
+      res.status === 401 &&
+      path.startsWith('/admin/') &&
+      path !== '/admin/me' &&
+      path !== '/admin/login'
+    ) {
+      for (const listener of unauthorizedListeners) {
+        listener();
+      }
+    }
     const problem = await parseProblemDetail(res);
     throw new ApiError({
       status: res.status,

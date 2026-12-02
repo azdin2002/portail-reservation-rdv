@@ -64,13 +64,13 @@ docker info >/dev/null 2>&1 || die "Docker is not running (start Docker Desktop 
 
 case "${1:-start}" in
   start)
-    if command -v ss >/dev/null && ss -ltn 2>/dev/null | grep -q ':8091 '; then
-      die "Port 8091 is already used (another backend still running?). Stop it, then retry."
+    if command -v ss >/dev/null && ss -ltn 2>/dev/null | grep -q ':18080 '; then
+      die "Port 18080 is already used (another backend still running?). Stop it, then retry."
     fi
     echo "Java: $JAVA_HOME"
     echo "Starting PostgreSQL..."
     "${COMPOSE[@]}" --env-file "$ENV_FILE" up -d --wait db
-    echo "Starting backend on http://localhost:8091 (Ctrl+C to stop)"
+    echo "Starting backend on http://localhost:18080 (Ctrl+C to stop)"
     exec ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
     ;;
   stop)
