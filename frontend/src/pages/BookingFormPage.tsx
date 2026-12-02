@@ -10,9 +10,8 @@ import { formatFrenchFullDate } from '../utils/dateUtils';
 
 export interface ConfirmedBookingDetails {
   booking: BookingCreatedResponse;
-  fullName: string;
+  name: string;
   email: string;
-  reason: string;
   serviceName: string;
   date: string;
   startTime: string;
@@ -140,9 +139,8 @@ export const BookingFormPage: React.FC<BookingFormPageProps> = ({
 
       onBookingSuccess({
         booking: response,
-        fullName: trimmedName,
+        name: trimmedName,
         email: trimmedEmail,
-        reason: slot.serviceName,
         serviceName: response.serviceName || slot.serviceName,
         date: response.date || slot.date,
         startTime: response.startTime || slot.startTime,
@@ -392,7 +390,7 @@ export const BookingFormPage: React.FC<BookingFormPageProps> = ({
                         fieldErrors.name ? 'booking-name-error' : undefined
                       }
                       placeholder="Nom et Prénom"
-                      className={`w-full h-12 pl-11 pr-4 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest shadow-sm transition-all ${
+                      className={`w-full h-12 pl-11 pr-4 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary/40 focus:bg-surface-container-lowest shadow-sm transition-all ${
                         fieldErrors.name ? 'ring-2 ring-error' : ''
                       }`}
                     />
@@ -444,7 +442,7 @@ export const BookingFormPage: React.FC<BookingFormPageProps> = ({
                         fieldErrors.email ? 'booking-email-error' : undefined
                       }
                       placeholder="utilisateur@example.com"
-                      className={`w-full h-12 pl-11 pr-4 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest shadow-sm transition-all ${
+                      className={`w-full h-12 pl-11 pr-4 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary/40 focus:bg-surface-container-lowest shadow-sm transition-all ${
                         fieldErrors.email ? 'ring-2 ring-error' : ''
                       }`}
                     />

@@ -432,7 +432,7 @@ export const SelectSlotPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-2">
+              <div className="grid grid-cols-7 gap-1 sm:gap-2">
                 {weekDays.map((day) => {
                   const isSelected = day.isoDate === selectedDate;
                   const isPast = day.isoDate < todayIso;
@@ -442,12 +442,12 @@ export const SelectSlotPage: React.FC = () => {
                       <div
                         key={day.isoDate}
                         aria-disabled="true"
-                        className="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-surface-container-low/40 opacity-50 cursor-not-allowed text-center"
+                        className="flex flex-col items-center p-1.5 sm:p-3 rounded-xl bg-surface-container-low/40 opacity-50 cursor-not-allowed text-center"
                       >
                         <span className="font-label-sm text-label-sm text-outline uppercase">
                           {day.dayShort}
                         </span>
-                        <span className="font-headline-sm text-headline-sm text-outline my-1">
+                        <span className="font-headline-sm text-[15px] sm:text-headline-sm text-outline my-1">
                           {day.dayNumber}
                         </span>
                         <span className="font-label-sm text-[10px] text-outline">
@@ -465,8 +465,8 @@ export const SelectSlotPage: React.FC = () => {
                       aria-pressed={isSelected}
                       className={
                         isSelected
-                          ? 'flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-primary text-on-primary transition-all text-center shadow-md cursor-pointer'
-                          : 'flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all text-center cursor-pointer'
+                          ? 'flex flex-col items-center p-1.5 sm:p-3 rounded-xl bg-primary text-on-primary transition-all text-center shadow-md cursor-pointer'
+                          : 'flex flex-col items-center p-1.5 sm:p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all text-center cursor-pointer'
                       }
                     >
                       <span
@@ -481,8 +481,8 @@ export const SelectSlotPage: React.FC = () => {
                       <span
                         className={
                           isSelected
-                            ? 'font-headline-sm text-headline-sm text-on-primary my-1 font-bold'
-                            : 'font-headline-sm text-headline-sm text-on-surface my-1'
+                            ? 'font-headline-sm text-[15px] sm:text-headline-sm text-on-primary my-1 font-bold'
+                            : 'font-headline-sm text-[15px] sm:text-headline-sm text-on-surface my-1'
                         }
                       >
                         {day.dayNumber}

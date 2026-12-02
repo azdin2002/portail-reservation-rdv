@@ -32,7 +32,7 @@ export const ConfirmationPage: React.FC<ConfirmationPageProps> = ({
   const date = confirmedDetails?.date ?? booking?.date ?? '';
   const startTime = confirmedDetails?.startTime ?? booking?.startTime ?? '';
   const endTime = confirmedDetails?.endTime ?? booking?.endTime ?? '';
-  const patientName = confirmedDetails?.fullName ?? locationState?.name;
+  const patientName = confirmedDetails?.name ?? locationState?.name;
   const patientEmail = confirmedDetails?.email ?? locationState?.email;
 
   if (!booking || !booking.confirmationCode) {
