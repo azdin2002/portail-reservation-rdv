@@ -19,6 +19,10 @@ import { BookingCancelPage } from './pages/BookingCancelPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminServicesPage } from './pages/admin/AdminServicesPage';
+import { AdminServiceFormPage } from './pages/admin/AdminServiceFormPage';
+import { AdminSlotsPage } from './pages/admin/AdminSlotsPage';
+import { AdminSlotFormPage } from './pages/admin/AdminSlotFormPage';
 
 const PublicLayout: React.FC<{
   onOpenLookupModal: (initialCode?: string) => void;
@@ -98,6 +102,12 @@ export const App: React.FC = () => {
         <Route path="/admin" element={<ProtectedRoute />}>
           <Route element={<AdminLayout />}>
             <Route index element={<AdminDashboardPage />} />
+            <Route path="services" element={<AdminServicesPage />} />
+            <Route path="services/new" element={<AdminServiceFormPage />} />
+            <Route path="services/:id/edit" element={<AdminServiceFormPage />} />
+            <Route path="services/:id/slots" element={<AdminSlotsPage />} />
+            <Route path="slots/new" element={<AdminSlotFormPage />} />
+            <Route path="slots/:id/edit" element={<AdminSlotFormPage />} />
           </Route>
         </Route>
 
