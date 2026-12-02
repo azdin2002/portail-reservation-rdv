@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { BookingLookupModal } from './components/BookingLookupModal';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { AdminLayout } from './components/AdminLayout';
+import { AuthProvider } from './contexts/AuthContext';
 import { WelcomePage } from './pages/WelcomePage';
 import { ServicesPage } from './pages/ServicesPage';
 import { SelectSlotPage } from './pages/SelectSlotPage';
@@ -14,6 +17,22 @@ import { ConfirmationPage } from './pages/ConfirmationPage';
 import { BookingLookupPage } from './pages/BookingLookupPage';
 import { BookingCancelPage } from './pages/BookingCancelPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+
+const PublicLayout: React.FC<{
+  onOpenLookupModal: (initialCode?: string) => void;
+}> = ({ onOpenLookupModal }) => (
+  <div className="min-h-screen flex flex-col bg-background font-body-md text-on-surface antialiased">
+    <Header onOpenLookupModal={onOpenLookupModal} />
+
+    <main className="w-full pt-20 bg-background flex-1">
+      <Outlet />
+    </main>
+
+    <Footer />
+  </div>
+);
 
 export const App: React.FC = () => {
   const location = useLocation();
@@ -35,11 +54,11 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background font-body-md text-on-surface antialiased">
-      <Header onOpenLookupModal={handleOpenLookupModal} />
-
-      <main className="w-full pt-20 bg-background flex-1">
-        <Routes>
+    <AuthProvider>
+      <Routes>
+        <Route
+          element={<PublicLayout onOpenLookupModal={handleOpenLookupModal} />}
+        >
           <Route
             path="/"
             element={
@@ -72,19 +91,25 @@ export const App: React.FC = () => {
           />
           <Route path="/booking/lookup" element={<BookingLookupPage />} />
           <Route path="/booking/cancel" element={<BookingCancelPage />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/not-found" element={<NotFoundPage />} />
-          <Route path="*" element={<Navigate to="/not-found" replace />} />
-        </Routes>
-      </main>
+        </Route>
 
-      <Footer />
+        <Route path="/admin" element={<ProtectedRoute />}>
+          <Route element={<AdminLayout />}>
+            <Route index element={<AdminDashboardPage />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<Navigate to="/not-found" replace />} />
+      </Routes>
 
       <BookingLookupModal
         isOpen={lookupModalOpen}
         initialCode={lookupInitialCode}
         onClose={() => setLookupModalOpen(false)}
       />
-    </div>
+    </AuthProvider>
   );
 };
 
