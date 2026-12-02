@@ -23,9 +23,41 @@ const MONTHS_LONG = [
   'Décembre',
 ];
 
-export function parseIsoDate(isoDate: string): Date {
+const DEFAULT_TIMEZONE = 'Africa/Casablanca';
+
+export function isValidIsoDate(isoDate: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return false;
+  }
   const [y, m, d] = isoDate.split('-').map(Number);
-  return new Date(y || 2026, (m || 11) - 1, d || 18);
+  const candidate = new Date(y, m - 1, d);
+  return (
+    candidate.getFullYear() === y &&
+    candidate.getMonth() === m - 1 &&
+    candidate.getDate() === d
+  );
+}
+
+export function getTodayIsoDate(timeZone: string = DEFAULT_TIMEZONE): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return toIsoDate(new Date());
+  }
+}
+
+export function parseIsoDate(isoDate: string): Date {
+  if (!isValidIsoDate(isoDate)) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
 export function toIsoDate(date: Date): string {
@@ -33,6 +65,14 @@ export function toIsoDate(date: Date): string {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function getMondayIsoDate(isoDate: string): string {
+  const date = parseIsoDate(isoDate);
+  const day = date.getDay(); // 0 = Sun, 1 = Mon, ...
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  date.setDate(date.getDate() + diffToMonday);
+  return toIsoDate(date);
 }
 
 export function formatFrenchFullDate(isoDate: string): string {
@@ -48,26 +88,20 @@ export interface WeekDayInfo {
   isoDate: string;
   dayShort: string;
   dayNumber: number;
-  isClosed: boolean;
-  freeSlotsCount: number;
 }
 
 export function getWeekDaysFromMonday(mondayIsoDate: string): WeekDayInfo[] {
   const monday = parseIsoDate(mondayIsoDate);
-  const freeCounts = [3, 7, 5, 2, 1, 0, 0];
   const result: WeekDayInfo[] = [];
 
   for (let i = 0; i < 7; i++) {
     const cur = new Date(monday);
     cur.setDate(monday.getDate() + i);
-    const dayOfWeek = cur.getDay(); // 0 = Sun, 6 = Sat
-    const isClosed = dayOfWeek === 0 || dayOfWeek === 6;
+    const dayOfWeek = cur.getDay();
     result.push({
       isoDate: toIsoDate(cur),
       dayShort: DAYS_SHORT[dayOfWeek],
       dayNumber: cur.getDate(),
-      isClosed,
-      freeSlotsCount: isClosed ? 0 : freeCounts[i] ?? 4,
     });
   }
   return result;
@@ -80,8 +114,15 @@ export function formatWeekRangeTitle(mondayIsoDate: string): string {
 
   const startDay = monday.getDate();
   const endDay = sunday.getDate();
-  const monthName = MONTHS_LONG[sunday.getMonth()];
-  const year = sunday.getFullYear();
+  const startMonth = MONTHS_LONG[monday.getMonth()];
+  const endMonth = MONTHS_LONG[sunday.getMonth()];
+  const endYear = sunday.getFullYear();
 
-  return `Semaine du ${startDay} au ${endDay} ${monthName} ${year}`;
+  if (monday.getMonth() === sunday.getMonth() && monday.getFullYear() === endYear) {
+    return `Semaine du ${startDay} au ${endDay} ${endMonth} ${endYear}`;
+  }
+  if (monday.getFullYear() === endYear) {
+    return `Semaine du ${startDay} ${startMonth} au ${endDay} ${endMonth} ${endYear}`;
+  }
+  return `Semaine du ${startDay} ${startMonth} ${monday.getFullYear()} au ${endDay} ${endMonth} ${endYear}`;
 }
