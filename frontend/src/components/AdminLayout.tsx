@@ -48,7 +48,7 @@ export const AdminLayout: React.FC = () => {
             </div>
             <div className="flex flex-col">
               <span className="font-title-md text-title-md text-primary leading-tight">
-                Portail RDV
+                Portail Rendez-vous
               </span>
               <span className="font-label-sm text-label-sm text-on-surface-variant">
                 Administration
