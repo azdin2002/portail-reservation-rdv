@@ -1,0 +1,285 @@
+name: CI
+
+# Workflow CI general : tests backend/frontend en parallèle, construction des
+# images Docker, puis intégration multi-instance avec smoke test frontend.
+#
+#   backend-tests ──┐
+#                   ├──> docker-build (backend | frontend) ──> integration-multi-instance
+#   frontend-tests ─┘
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Le workflow CI ne publie rien et ne modifie pas le dépôt.
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Backend : Java 17, Maven, tests unitaires et Testcontainers.
+  # ---------------------------------------------------------------------------
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # OpenApiSnapshotTest lit ../openapi.yaml : le checkout complet est requis.
+      # Le chmod évite un éventuel bit exécutable manquant sur mvnw sous Linux.
+      - name: Verify (unit + Testcontainers integration tests)
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp verify
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-reports
+          path: |
+            backend/target/surefire-reports/**
+            backend/target/failsafe-reports/**
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Frontend : Node 22, React, TypeScript, Vite, Vitest et ESLint.
+  # ---------------------------------------------------------------------------
+  frontend-tests:
+    name: Frontend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: /api
+
+  # ---------------------------------------------------------------------------
+  # Construction des images Docker sans publication.
+  # Les images de ce runner ne sont pas transférées au job d'intégration.
+  # ---------------------------------------------------------------------------
+  docker-build:
+    name: Docker build (${{ matrix.name }})
+    needs: [backend-tests, frontend-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            context: backend
+            image: rdv-backend:ci
+          - name: frontend
+            context: frontend
+            image: rdv-frontend:ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build ${{ matrix.name }} image (no push)
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.context }}/Dockerfile
+          push: false
+          load: true
+          tags: ${{ matrix.image }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }},ignore-error=true
+
+  # ---------------------------------------------------------------------------
+  # Intégration : PostgreSQL + 2 API + Nginx + frontend Vite Preview.
+  # Le script lance Compose avec --build : les images sont reconstruites sur
+  # ce runner, distinct de celui du job docker-build.
+  # ---------------------------------------------------------------------------
+  integration-multi-instance:
+    name: Integration (2 replicas + Nginx + frontend)
+    needs: docker-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate ephemeral test credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          db_password="$(openssl rand -hex 16)"
+          admin_password="$(openssl rand -hex 16)"
+          echo "::add-mask::${db_password}"
+          echo "::add-mask::${admin_password}"
+          {
+            echo "DB_PASSWORD=${db_password}"
+            echo "APP_ADMIN_BOOTSTRAP_USERNAME=ci-admin"
+            echo "APP_ADMIN_BOOTSTRAP_PASSWORD=${admin_password}"
+          } >> "$GITHUB_ENV"
+
+      # KEEP=1 conserve la stack pour les smoke tests et la collecte des logs.
+      # Le script ajoute une section au rapport du workspace du runner seulement.
+      - name: Run two-instances check (backend + Nginx)
+        working-directory: backend
+        env:
+          KEEP: '1'
+        run: bash ./scripts/two-instances-check.sh
+
+      - name: Frontend smoke test
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FRONT="http://localhost:8081"
+          BASE="http://localhost:18080"
+          BODY="$(mktemp)"
+          trap 'rm -f "$BODY"' EXIT
+
+          # Retourne "code|content-type". En cas d'erreur curl, retourne 000|.
+          probe() {
+            local result
+            result="$(curl -sS --max-time 10 -o "$BODY" \
+              -w '%{http_code}|%{content_type}' "$1" 2>/dev/null)" || result="000|"
+            printf '%s' "$result"
+          }
+
+          wait_for() {
+            local description="$1" tries="$2" delay="$3"
+            shift 3
+            local attempt
+            for attempt in $(seq 1 "$tries"); do
+              if "$@"; then
+                echo "OK : ${description} (tentative ${attempt}/${tries})"
+                return 0
+              fi
+              sleep "$delay"
+            done
+            echo "::error title=Frontend smoke test::Échec : ${description} après ${tries} tentatives."
+            return 1
+          }
+
+          check_container() {
+            local container_id
+            container_id="$(docker compose -f docker-compose.test.yml ps -q frontend 2>/dev/null || true)"
+            [ -n "$container_id" ] || return 1
+            [ "$(docker inspect -f '{{.State.Status}}' "$container_id")" = "running" ]
+          }
+
+          check_root_html() {
+            local result status content_type
+            result="$(probe "$FRONT/")"
+            status="${result%%|*}"
+            content_type="${result#*|}"
+            [ "$status" = "200" ] && [[ "$content_type" == *html* ]] && grep -q 'id="root"' "$BODY"
+          }
+
+          # Vérifie le vrai bundle JavaScript, pas simplement une réponse 200
+          # qui pourrait être le fallback index.html d'une SPA.
+          check_assets() {
+            local html js result status content_type
+            html="$(curl -fsS --max-time 10 "$FRONT/" 2>/dev/null)" || return 1
+            js="$(printf '%s' "$html" | grep -oE '/assets/[^" ]+\.js' | head -n 1 || true)"
+            [ -n "$js" ] || return 1
+            result="$(probe "$FRONT$js")"
+            status="${result%%|*}"
+            content_type="${result#*|}"
+            [ "$status" = "200" ] && [[ "$content_type" == *javascript* ]] && ! grep -q 'id="root"' "$BODY"
+          }
+
+          check_proxy_public() {
+            local result status content_type
+            result="$(probe "$FRONT/api/services")"
+            status="${result%%|*}"
+            content_type="${result#*|}"
+            [ "$status" = "200" ] && [[ "$content_type" == *json* ]] && ! grep -q 'id="root"' "$BODY"
+          }
+
+          check_proxy_parity() {
+            local direct_result via_result direct_status via_status via_content_type
+            direct_result="$(probe "$BASE/api/admin/me")"
+            direct_status="${direct_result%%|*}"
+            via_result="$(probe "$FRONT/api/admin/me")"
+            via_status="${via_result%%|*}"
+            via_content_type="${via_result#*|}"
+            ADMIN_DIRECT="$direct_status"
+            ADMIN_VIA="$via_status"
+            [ "$direct_status" != "000" ] && \
+              [ "$direct_status" = "$via_status" ] && \
+              [[ "$via_content_type" != *html* ]]
+          }
+
+          wait_for "conteneur frontend en cours d'exécution" 15 2 check_container
+          wait_for "GET / : HTTP 200 + point de montage React" 30 2 check_root_html
+          wait_for "bundle JavaScript : HTTP 200 + MIME JavaScript" 10 2 check_assets
+          wait_for "proxy /api/services : HTTP 200 + JSON" 30 2 check_proxy_public
+          wait_for "parité du statut /api/admin/me entre Nginx et frontend" 15 2 check_proxy_parity
+
+          {
+            echo "### Frontend smoke test"
+            echo "- Conteneur frontend : running"
+            echo "- GET / : HTTP 200, HTML et point de montage React présents"
+            echo "- Bundle JavaScript : HTTP 200, type MIME JavaScript"
+            echo "- GET /api/services via frontend : HTTP 200, JSON"
+            echo "- GET /api/admin/me sans authentification : direct=${ADMIN_DIRECT}, via frontend=${ADMIN_VIA}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Frontend smoke test : SUCCÈS"
+
+      - name: Show container logs on failure
+        if: failure()
+        working-directory: backend
+        run: |
+          docker compose -f docker-compose.test.yml ps -a || true
+          docker compose -f docker-compose.test.yml logs --no-color --timestamps --tail=200 || true
+
+      - name: Upload multi-instance report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: multi-instance-report
+          path: docs/TEST_REPORT.md
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Tear down
+        if: always()
+        working-directory: backend
+        run: docker compose -f docker-compose.test.yml down -v --remove-orphans || true
