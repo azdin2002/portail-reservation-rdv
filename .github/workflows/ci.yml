@@ -1,7 +1,7 @@
 name: CI
 
 # Workflow CI general : tests backend/frontend en parallèle, construction des
-# images Docker, puis intégration multi-instance avec smoke test frontend.
+# images Docker,;; puis intégration multi-instance avec smoke test frontend.
 #
 #   backend-tests ──┐
 #                   ├──> docker-build (backend | frontend) ──> integration-multi-instance

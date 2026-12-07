@@ -111,7 +111,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             className="p-3.5 rounded-xl bg-error-container text-on-error-container font-body-md text-body-md flex items-start gap-2"
           >
             <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5">
-              error
+              errore
             </span>
             <span>{error}</span>
           </div>
