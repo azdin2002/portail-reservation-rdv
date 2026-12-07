@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rdv-config
+  namespace: rdv
+data:
+  SPRING_PROFILES_ACTIVE: "prod"
+  DB_URL: "jdbc:postgresql://rdv-postgres:5432/rdv"
+  SERVER_PORT: "8080"
+  SESSION_COOKIE_SECURE: "false"
+  DEMO_ENABLED: "false"
+  APP_ADMIN_BOOTSTRAP_USERNAME: "rdv-admin"

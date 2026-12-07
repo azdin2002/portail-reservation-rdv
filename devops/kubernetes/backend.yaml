@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rdv-backend
+  namespace: rdv
+  labels:
+    app: rdv-backend
+spec:
+  replicas: 2
+
+  revisionHistoryLimit: 3
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  selector:
+    matchLabels:
+      app: rdv-backend
+
+  template:
+    metadata:
+      labels:
+        app: rdv-backend
+
+    spec:
+      automountServiceAccountToken: false
+
+      # Si les images GHCR sont privées, décommenter :
+      # imagePullSecrets:
+      #   - name: ghcr-pull
+
+      terminationGracePeriodSeconds: 30
+
+      containers:
+        - name: backend
+          image: ghcr.io/azdin2002/rdv-backend:sha-11ea75a2e66612c7f85ab8ff38d0364ba2a68c92
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+          envFrom:
+            - configMapRef:
+                name: rdv-config
+
+            - secretRef:
+                name: rdv-secrets
+
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rdv-backend
+  namespace: rdv
+spec:
+  type: ClusterIP
+
+  selector:
+    app: rdv-backend
+
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
