@@ -13,3 +13,5 @@ dist/
 coverage/
 npm-debug.log*
 *.tsbuildinfo
+.git
+!.env.example
