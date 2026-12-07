@@ -1,3 +1,4 @@
+
 name: rdv-test
 
 services:
@@ -46,6 +47,19 @@ services:
     depends_on:
       - api1
       - api2
+
+  # Nouveau service frontend
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8081:4173"
+    environment:
+      VITE_API_PROXY_TARGET: http://nginx:80
+    depends_on:
+      - nginx
+    restart: unless-stopped
 
 volumes:
   rdv-test-pgdata:
