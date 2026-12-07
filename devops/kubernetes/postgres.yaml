@@ -1,0 +1,117 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rdv-postgres-headless
+  namespace: rdv
+spec:
+  clusterIP: None
+  selector:
+    app: rdv-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rdv-postgres
+  namespace: rdv
+spec:
+  type: ClusterIP
+  selector:
+    app: rdv-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rdv-postgres
+  namespace: rdv
+spec:
+  serviceName: rdv-postgres-headless
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: rdv-postgres
+
+  template:
+    metadata:
+      labels:
+        app: rdv-postgres
+
+    spec:
+      automountServiceAccountToken: false
+
+      containers:
+        - name: postgres
+          image: postgres:16.16-alpine
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: postgres
+              containerPort: 5432
+
+          env:
+            - name: POSTGRES_DB
+              value: "rdv"
+
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: rdv-secrets
+                  key: DB_USERNAME
+
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rdv-secrets
+                  key: DB_PASSWORD
+
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 2Gi

@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rdv-frontend
+  namespace: rdv
+  labels:
+    app: rdv-frontend
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: rdv-frontend
+
+  template:
+    metadata:
+      labels:
+        app: rdv-frontend
+
+    spec:
+      automountServiceAccountToken: false
+
+      # Si les images GHCR sont privées, décommenter :
+      # imagePullSecrets:
+      #   - name: ghcr-pull
+
+      containers:
+        - name: frontend
+          image: ghcr.io/azdin2002/rdv-frontend:sha-11ea75a2e66612c7f85ab8ff38d0364ba2a68c92
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 4173
+
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 20
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rdv-frontend
+  namespace: rdv
+spec:
+  type: ClusterIP
+
+  selector:
+    app: rdv-frontend
+
+  ports:
+    - name: http
+      port: 4173
+      targetPort: http
