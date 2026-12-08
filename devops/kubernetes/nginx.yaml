@@ -22,7 +22,7 @@ spec:
 
       containers:
         - name: nginx
-          image: nginx:stable-alpine
+          image: nginx:1.28-alpine
           imagePullPolicy: IfNotPresent
 
           ports:
