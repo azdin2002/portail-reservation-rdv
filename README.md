@@ -121,7 +121,7 @@ Le projet adopte une chaîne DevOps basée sur les outils suivants :
 1. **Git et GitHub** : gestion du code source et collaboration.
 2. **GitHub Actions** : automatisation des tests et de l'intégration continue.
 3. **Docker** : construction et exécution des conteneurs.
-4. **Docker Hub** : stockage des images Docker.
+4. **GitHub Container Registry (GHCR)** : stockage des images Docker.
 5. **Kubernetes / Minikube** : déploiement et orchestration.
 6. **HPA** : adaptation automatique du nombre de pods.
 7. **Nagios Core** : supervision de l'application et des services.

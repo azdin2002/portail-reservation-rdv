@@ -20,9 +20,8 @@ spec:
     spec:
       automountServiceAccountToken: false
 
-      # Si les images GHCR sont privées, décommenter :
-      # imagePullSecrets:
-      #   - name: ghcr-pull
+      # Les paquets GHCR doivent être publics : aucun secret de pull d'image
+      # n'est nécessaire (voir devops/README.md, section 6).
 
       containers:
         - name: frontend
