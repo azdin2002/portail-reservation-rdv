@@ -14,7 +14,7 @@ data:
     limit_req_status 429;
 
     upstream frontend_upstream {
-        server rdv-frontend:4173;
+        server rdv-frontend:8080;
     }
 
     upstream backend_upstream {

@@ -19,21 +19,12 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 
-# Stage 2 : Exécution avec Node.js et Vite Preview
-FROM node:22-alpine AS runtime
+# Stage 2 : serveur statique non-root (plus de vite preview ni node_modules)
+FROM nginxinc/nginx-unprivileged:1.28-alpine AS runtime
 
-WORKDIR /app
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-ENV NODE_ENV=production
+USER 101
 
-# Récupération des fichiers nécessaires
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/package.json ./package.json
-COPY --from=build /app/vite.config.ts ./vite.config.ts
-COPY --from=build /app/dist ./dist
-
-# Port du serveur frontend
-EXPOSE 4173
-
-# Démarrage du frontend
-CMD ["./node_modules/.bin/vite", "preview", "--host", "0.0.0.0", "--port", "4173", "--strictPort"]
+EXPOSE 8080

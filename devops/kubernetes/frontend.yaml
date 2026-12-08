@@ -30,7 +30,7 @@ spec:
 
           ports:
             - name: http
-              containerPort: 4173
+              containerPort: 8080
 
           startupProbe:
             httpGet:
@@ -74,5 +74,5 @@ spec:
 
   ports:
     - name: http
-      port: 4173
+      port: 8080
       targetPort: http

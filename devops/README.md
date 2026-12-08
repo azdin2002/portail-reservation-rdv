@@ -7,13 +7,13 @@ Ce dossier contient les manifests Kubernetes et la configuration Nagios. Le dép
 | Composant | Objet Kubernetes | Service | Port |
 |---|---|---|---|
 | Edge Nginx (point d'entrée unique, même origine) | Deployment `rdv-nginx` | `rdv-nginx` (NodePort **30080**) | 80 → nodePort 30080 |
-| Frontend React | Deployment `rdv-frontend` | `rdv-frontend` (ClusterIP) | 4173 |
+| Frontend React | Deployment `rdv-frontend` | `rdv-frontend` (ClusterIP) | 8080 |
 | API Spring Boot | Deployment `rdv-backend` (2 réplicas) | `rdv-backend` (ClusterIP) | 8080 |
 | PostgreSQL 16 | StatefulSet `rdv-postgres` (PVC 2Gi) | `rdv-postgres` / `rdv-postgres-headless` | 5432 |
 
 Namespace : `rdv`. ConfigMap : `rdv-config`. Secret : `rdv-secrets` (créé à la main, §3).
 
-Tout le trafic passe par l'edge Nginx : `/api` est proxifié vers `rdv-backend:8080`, `/` vers `rdv-frontend:4173`, `/healthz` répond `200 ok` et `/actuator` est bloqué. L'API et la base ne sont pas exposées hors du cluster : il n'y a donc pas de CORS à configurer.
+Tout le trafic passe par l'edge Nginx : `/api` est proxifié vers `rdv-backend:8080`, `/` vers `rdv-frontend:8080`, `/healthz` répond `200 ok` et `/actuator` est bloqué. L'API et la base ne sont pas exposées hors du cluster : il n'y a donc pas de CORS à configurer.
 
 ## 2. Prérequis
 
