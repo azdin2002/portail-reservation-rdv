@@ -9,3 +9,9 @@ resources:
   - frontend.yaml
   - nginx-configmap.yaml
   - nginx.yaml
+images:
+  - name: ghcr.io/azdin2002/rdv-backend
+    newTag: sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f
+
+  - name: ghcr.io/azdin2002/rdv-frontend
+    newTag: sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f
