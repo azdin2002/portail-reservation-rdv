@@ -5,6 +5,14 @@ metadata:
   namespace: rdv
 data:
   default.conf: |
+    # Limitation de débit (décision 7) : l'edge Nginx est le seul à répondre 429.
+    # Ce fichier est inclus dans le bloc http de nginx.conf : ces zones sont au niveau http.
+    limit_req_zone $binary_remote_addr zone=login:10m rate=5r/m;
+    limit_req_zone $binary_remote_addr zone=booking:10m rate=10r/m;
+    limit_req_zone $binary_remote_addr zone=lookup:10m rate=10r/m;
+    limit_req_zone $binary_remote_addr zone=cancel:10m rate=10r/m;
+    limit_req_status 429;
+
     upstream frontend_upstream {
         server rdv-frontend:4173;
     }
@@ -17,7 +25,14 @@ data:
         listen 80;
         server_name _;
 
-        client_max_body_size 2m;
+        # Contrat API : corps limité à 64 Ko.
+        client_max_body_size 64k;
+
+        # En-têtes de sécurité sur TOUTES les réponses, y compris 404 et 429.
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'" always;
 
         location = /healthz {
             access_log off;
@@ -34,7 +49,73 @@ data:
             return 404;
         }
 
-        # API Backend.
+        # Routes sensibles : correspondance exacte, avec limite par zone.
+        location = /api/admin/login {
+            limit_req zone=login burst=3 nodelay;
+
+            proxy_pass http://backend_upstream;
+
+            proxy_http_version 1.1;
+
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 60s;
+        }
+
+        location = /api/bookings {
+            limit_req zone=booking burst=5 nodelay;
+
+            proxy_pass http://backend_upstream;
+
+            proxy_http_version 1.1;
+
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 60s;
+        }
+
+        location = /api/bookings/lookup {
+            limit_req zone=lookup burst=5 nodelay;
+
+            proxy_pass http://backend_upstream;
+
+            proxy_http_version 1.1;
+
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 60s;
+        }
+
+        location = /api/bookings/cancel {
+            limit_req zone=cancel burst=5 nodelay;
+
+            proxy_pass http://backend_upstream;
+
+            proxy_http_version 1.1;
+
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 60s;
+        }
+
+        # API Backend : toutes les autres routes (catalogue, démo, admin hors login)
+        # restent sans limite de débit.
         location /api/ {
             proxy_pass http://backend_upstream;
 
