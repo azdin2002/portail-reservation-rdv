@@ -6,6 +6,7 @@ metadata:
   labels:
     app: rdv-backend
 spec:
+  # Valeur initiale : le HPA (hpa.yaml) gère ensuite le nombre de réplicas.
   replicas: 2
 
   revisionHistoryLimit: 3

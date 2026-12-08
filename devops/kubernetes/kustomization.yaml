@@ -6,6 +6,7 @@ resources:
   - configmap.yaml
   - postgres.yaml
   - backend.yaml
+  - hpa.yaml
   - frontend.yaml
   - nginx-configmap.yaml
   - nginx.yaml
