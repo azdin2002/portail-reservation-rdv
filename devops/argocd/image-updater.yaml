@@ -1,0 +1,37 @@
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: portail-reservation-rdv
+  namespace: argocd
+
+spec:
+  writeBackConfig:
+    method: "git:secret:git-creds"
+    gitConfig:
+      repository: "https://github.com/azdin2002/portail-reservation-rdv.git"
+      branch: "main"
+      writeBackTarget: "kustomization"
+      pullRequest:
+        github: {}
+
+  applicationRefs:
+    - namePattern: "portail-reservation-rdv"
+
+      images:
+        - alias: backend
+          imageName: "ghcr.io/azdin2002/rdv-backend:sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f"
+          manifestTargets:
+            kustomize:
+              name: "ghcr.io/azdin2002/rdv-backend"
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: "regexp:^sha-[0-9a-f]{40}$"
+
+        - alias: frontend
+          imageName: "ghcr.io/azdin2002/rdv-frontend:sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f"
+          manifestTargets:
+            kustomize:
+              name: "ghcr.io/azdin2002/rdv-frontend"
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: "regexp:^sha-[0-9a-f]{40}$"
