@@ -6,6 +6,10 @@
 *.key
 secrets/
 
+# Local HTTP client cookie jars (session / XSRF tokens) - never commit
+cookies.txt
+*.cookies
+
 # Node.js / Frontend
 node_modules/
 dist/
