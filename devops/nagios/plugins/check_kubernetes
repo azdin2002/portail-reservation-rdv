@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+
+KUBECTL="/usr/local/bin/kubectl"
+KUBECONFIG="/var/lib/nagios/.kube/config"
+
+kube() {
+    "$KUBECTL" \
+      --kubeconfig="$KUBECONFIG" \
+      --request-timeout=10s "$@"
+}
+
+case "$1" in
+
+  node)
+    RESULT=$(kube get nodes \
+      -o jsonpath='{range .items[*]}{.metadata.name}{" "}{range .status.conditions[?(@.type=="Ready")]}{.status}{end}{"\n"}{end}' 2>&1)
+
+    if [ $? -ne 0 ]; then
+        echo "UNKNOWN - Kubernetes API inaccessible: $RESULT"
+        exit 3
+    fi
+
+    NOT_READY=$(printf '%s\n' "$RESULT" | awk '$2 != "True" {print $1}')
+
+    if [ -n "$NOT_READY" ]; then
+        echo "CRITICAL - Node not Ready: $NOT_READY"
+        exit 2
+    fi
+
+    echo "OK - All Kubernetes nodes are Ready"
+    exit 0
+    ;;
+
+  pods)
+    RESULT=$(kube get pods -A --no-headers 2>&1)
+
+    if [ $? -ne 0 ]; then
+        echo "UNKNOWN - Cannot retrieve Pods: $RESULT"
+        exit 3
+    fi
+
+    BAD_PODS=$(printf '%s\n' "$RESULT" | awk '
+      NF >= 4 {
+        if ($4 == "Running") {
+          split($3, ready, "/")
+          if (ready[1] != ready[2])
+            print $1 "/" $2 " READY=" $3
+        } else if ($4 != "Completed") {
+          print $1 "/" $2 " STATUS=" $4
+        }
+      }')
+
+    if [ -n "$BAD_PODS" ]; then
+        echo "CRITICAL - Unhealthy Pods: $BAD_PODS"
+        exit 2
+    fi
+
+    echo "OK - All Pods are Running or Completed"
+    exit 0
+    ;;
+
+  *)
+    echo "UNKNOWN - Usage: check_kubernetes {node|pods}"
+    exit 3
+    ;;
+esac
