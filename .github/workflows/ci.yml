@@ -9,8 +9,12 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore:
+      - 'devops/kubernetes/kustomization.yaml'
   push:
     branches: [main]
+    paths-ignore:
+      - 'devops/kubernetes/kustomization.yaml'
   workflow_dispatch:
 
 concurrency:
