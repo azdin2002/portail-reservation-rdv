@@ -1,16 +1,18 @@
 name: CI
 
 # Workflow CI general : tests backend/frontend en parallèle, construction des
-# images Docker,;; puis intégration multi-instance avec smoke test frontend.
+# images Docker, puis intégration multi-instance avec smoke test frontend.
 #
 #   backend-tests ──┐
 #                   ├──> docker-build (backend | frontend) ──> integration-multi-instance
 #   frontend-tests ─┘
 
 on:
+  # Toute pull request lance la CI complète, y compris une PR qui ne touche que
+  # des manifests : un manifest cassé doit être détecté avant le merge.
   pull_request:
-    paths-ignore:
-      - 'devops/kubernetes/kustomization.yaml'
+  # Sur un push main, un simple changement de tag d'image (kustomization.yaml)
+  # ne justifie pas de relancer toute la CI.
   push:
     branches: [main]
     paths-ignore:

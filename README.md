@@ -54,9 +54,7 @@ portail-reservation-rdv/
 │   └── migrations/            # Référence des migrations SQL
 │
 ├── devops/
-│   ├── docker/                # Docker Compose et configurations
-│   ├── nginx/                 # Configuration Nginx
-│   ├── kubernetes/            # Manifests Kubernetes
+│   ├── kubernetes/            # Manifests Kubernetes (dont la configuration Nginx edge)
 │   └── nagios/                # Configuration Nagios
 │
 ├── docs/
