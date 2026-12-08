@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 
-KUBECTL="/usr/local/bin/kubectl"
+# Kubectl : chercher dans le PATH, puis repli sur l'ancien chemin codé en dur.
+KUBECTL=$(command -v kubectl 2>/dev/null || true)
+if [ -z "$KUBECTL" ] && [ -x /usr/local/bin/kubectl ]; then
+    KUBECTL=/usr/local/bin/kubectl
+fi
+
+if [ -z "$KUBECTL" ]; then
+    echo "UNKNOWN - kubectl not found in PATH or /usr/local/bin/kubectl"
+    exit 3
+fi
+
 KUBECONFIG="/var/lib/nagios/.kube/config"
 
 kube() {
@@ -32,7 +42,11 @@ case "$1" in
     ;;
 
   pods)
-    RESULT=$(kube get pods -A --no-headers 2>&1)
+    # Un seul namespace (rdv par défaut) : pas de faux CRITICAL sur kube-system
+    # ni sur les pods éphémères des autres namespaces.
+    NAMESPACE="${2:-rdv}"
+
+    RESULT=$(kube get pods -n "$NAMESPACE" --no-headers 2>&1)
 
     if [ $? -ne 0 ]; then
         echo "UNKNOWN - Cannot retrieve Pods: $RESULT"
@@ -55,12 +69,12 @@ case "$1" in
         exit 2
     fi
 
-    echo "OK - All Pods are Running or Completed"
+    echo "OK - All Pods are Running or Completed in namespace $NAMESPACE"
     exit 0
     ;;
 
   *)
-    echo "UNKNOWN - Usage: check_kubernetes {node|pods}"
+    echo "UNKNOWN - Usage: check_kubernetes {node|pods [namespace]}"
     exit 3
     ;;
 esac
