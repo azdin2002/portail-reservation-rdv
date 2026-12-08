@@ -135,7 +135,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.name }},ignore-error=true
 
   # ---------------------------------------------------------------------------
-  # Intégration : PostgreSQL + 2 API + Nginx + frontend Vite Preview.
+  # Intégration : PostgreSQL + 2 API + Nginx + frontend statique (nginx).
   # Le script lance Compose avec --build : les images sont reconstruites sur
   # ce runner, distinct de celui du job docker-build.
   # ---------------------------------------------------------------------------
@@ -231,41 +231,26 @@ jobs:
             [ "$status" = "200" ] && [[ "$content_type" == *javascript* ]] && ! grep -q 'id="root"' "$BODY"
           }
 
-          check_proxy_public() {
+          # L'API est desservie par l'edge Nginx : le frontend statique ne proxifie plus /api.
+          check_api_public() {
             local result status content_type
-            result="$(probe "$FRONT/api/services")"
+            result="$(probe "$BASE/api/services")"
             status="${result%%|*}"
             content_type="${result#*|}"
             [ "$status" = "200" ] && [[ "$content_type" == *json* ]] && ! grep -q 'id="root"' "$BODY"
           }
 
-          check_proxy_parity() {
-            local direct_result via_result direct_status via_status via_content_type
-            direct_result="$(probe "$BASE/api/admin/me")"
-            direct_status="${direct_result%%|*}"
-            via_result="$(probe "$FRONT/api/admin/me")"
-            via_status="${via_result%%|*}"
-            via_content_type="${via_result#*|}"
-            ADMIN_DIRECT="$direct_status"
-            ADMIN_VIA="$via_status"
-            [ "$direct_status" != "000" ] && \
-              [ "$direct_status" = "$via_status" ] && \
-              [[ "$via_content_type" != *html* ]]
-          }
-
           wait_for "conteneur frontend en cours d'exécution" 15 2 check_container
           wait_for "GET / : HTTP 200 + point de montage React" 30 2 check_root_html
           wait_for "bundle JavaScript : HTTP 200 + MIME JavaScript" 10 2 check_assets
-          wait_for "proxy /api/services : HTTP 200 + JSON" 30 2 check_proxy_public
-          wait_for "parité du statut /api/admin/me entre Nginx et frontend" 15 2 check_proxy_parity
+          wait_for "API /api/services via Nginx : HTTP 200 + JSON" 30 2 check_api_public
 
           {
             echo "### Frontend smoke test"
             echo "- Conteneur frontend : running"
             echo "- GET / : HTTP 200, HTML et point de montage React présents"
             echo "- Bundle JavaScript : HTTP 200, type MIME JavaScript"
-            echo "- GET /api/services via frontend : HTTP 200, JSON"
-            echo "- GET /api/admin/me sans authentification : direct=${ADMIN_DIRECT}, via frontend=${ADMIN_VIA}"
+            echo "- GET /api/services via Nginx : HTTP 200, JSON (le frontend est statique)"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Frontend smoke test : SUCCÈS"
 
