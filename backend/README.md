@@ -92,5 +92,6 @@ secret codé en dur dans le code).
 ## Livraison
 
 `Dockerfile` multi-stage (Maven/JDK 17 puis JRE 17, utilisateur non-root, port 8080),
-`.dockerignore`, `.github/workflows/backend-ci.yml` et notes pour l'équipe Kubernetes dans
-`docs/HANDOFF.md`. Le CI construit l'image sans la publier.
+`.dockerignore`, `.github/workflows/ci.yml` et notes pour l'équipe Kubernetes dans
+`docs/HANDOFF.md`. Sur `main`, la CI publie l'image sur GHCR (`ghcr.io/azdin2002/rdv-backend`)
+avec les tags `sha-<40 hex>` et `latest`.
