@@ -2,7 +2,7 @@ name: rdv-docker
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     environment:
       POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in backend/.env}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}

@@ -15,4 +15,4 @@ images:
     newTag: sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f
 
   - name: ghcr.io/azdin2002/rdv-frontend
-    newTag: sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f
+    newTag: sha-0c482c68cd1da8ddcbb4c056b7b5302aec6ece76

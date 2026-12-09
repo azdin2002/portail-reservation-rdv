@@ -20,6 +20,12 @@ spec:
     spec:
       automountServiceAccountToken: false
 
+      # nginx-unprivileged : uid/gid 101 vérifiés dans l'image (USER 101).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+
       # Les paquets GHCR doivent être publics : aucun secret de pull d'image
       # n'est nécessaire (voir devops/README.md, section 6).
 
@@ -27,6 +33,12 @@ spec:
         - name: frontend
           image: ghcr.io/azdin2002/rdv-frontend:sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f
           imagePullPolicy: IfNotPresent
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
 
           ports:
             - name: http

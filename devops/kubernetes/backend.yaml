@@ -29,6 +29,12 @@ spec:
     spec:
       automountServiceAccountToken: false
 
+      # Utilisateur non-root vérifié dans l'image : app = uid 100 / gid 101.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+
       # Les paquets GHCR doivent être publics : aucun secret de pull d'image
       # n'est nécessaire (voir devops/README.md, section 6).
 
@@ -38,6 +44,12 @@ spec:
         - name: backend
           image: ghcr.io/azdin2002/rdv-backend:sha-7609eaa2cc34ad3f10ed4e101d398fea6d69514f
           imagePullPolicy: IfNotPresent
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
 
           ports:
             - name: http

@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     environment:
       POSTGRES_USER: ${DB_USERNAME:-rdv}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}

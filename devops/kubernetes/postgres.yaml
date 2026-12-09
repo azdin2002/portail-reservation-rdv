@@ -47,10 +47,27 @@ spec:
     spec:
       automountServiceAccountToken: false
 
+      # Image vérifiée : l'utilisateur postgres est uid/gid 70 dans postgres:16.16-alpine
+      # (docker run --rm --entrypoint id postgres:16.16-alpine). L'image démarre en root
+      # pour préparer PGDATA : on la force donc en non-root, fsGroup rend le volume
+      # inscriptible par le groupe 70 ; aucun readOnlyRootFilesystem (postgres écrit
+      # ses fichiers temporaires et son socket).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+
       containers:
         - name: postgres
           image: postgres:16.16-alpine
           imagePullPolicy: IfNotPresent
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
 
           ports:
             - name: postgres
