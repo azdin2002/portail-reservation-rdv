@@ -22,7 +22,8 @@ data:
     }
 
     server {
-        listen 80;
+        # Port non privilégié : l'edge tourne en non-root (image nginx-unprivileged).
+        listen 8080;
         server_name _;
 
         # Contrat API : corps limité à 64 Ko.

@@ -1,9 +1,8 @@
-
 name: rdv-test
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     environment:
       POSTGRES_USER: ${DB_USERNAME:-rdv}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
@@ -39,7 +38,7 @@ services:
         condition: service_healthy
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.28-alpine
     ports:
       - "18080:80"
     volumes:

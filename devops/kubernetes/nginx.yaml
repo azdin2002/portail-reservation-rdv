@@ -20,14 +20,28 @@ spec:
     spec:
       automountServiceAccountToken: false
 
+      # nginx:alpine écoute sur 80 et démarre en root : on utilise la variante
+      # unprivileged (uid/gid 101 vérifiés dans l'image) et le port 8080,
+      # sans capacité NET_BIND_SERVICE à accorder.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+
       containers:
         - name: nginx
-          image: nginx:1.28-alpine
+          image: nginxinc/nginx-unprivileged:1.28-alpine
           imagePullPolicy: IfNotPresent
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
 
           ports:
             - name: http
-              containerPort: 80
+              containerPort: 8080
 
           volumeMounts:
             - name: nginx-config
